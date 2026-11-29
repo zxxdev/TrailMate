@@ -34,8 +34,7 @@ describe("flight mark pictures", function()
     local r, g, b, a = chev.chevron(chev.TIP[1], chev.TIP[2])
     assert.is_true(r > 0.9 and g > 0.7 and b < 0.4 and a == 1)
     local mx, my = (chev.TIP[1] + chev.LEFT[1]) / 2, (chev.TIP[2] + chev.LEFT[2]) / 2
-    _, _, _, a = chev.chevron(math.floor(mx), math.floor(my))
-    assert.is_true(a > 0.9)
+    assert.is_true(select(4, chev.chevron(math.floor(mx), math.floor(my))) > 0.9)
     -- Under the tip, between the arms, and above it: nothing.
     for _, p in ipairs({ { 16, 20 }, { 16, 2 }, { 0, 0 }, { 31, 31 }, { 0, 31 } }) do
       local _, _, _, clear = chev.chevron(p[1], p[2])
