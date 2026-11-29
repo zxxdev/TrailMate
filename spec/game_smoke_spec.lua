@@ -1165,8 +1165,23 @@ describe("addon smoke test", function()
     -- has 30 steps in Stranglethorn Vale too.
     rawset(_G, "UnitLevel", function() return 37 end)
     rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+    -- Like the user's hunter: the Stranglethorn guides before it are done.
+    local data, handedIn = {}, {}
+    assert(loadfile("TrailMate/data/Guides.lua"))("TrailMate", data)
+    for _, g in ipairs(data.GUIDES) do
+      if g.faction == "Horde" and g.name:find("Stranglethorn Vale", 1, true) then
+        for _, s in ipairs(g.steps) do
+          if s.t == "turnin" then
+            handedIn[s.q] = true
+          end
+        end
+      end
+    end
+    local flagged = _G.C_QuestLog.IsQuestFlaggedCompleted
+    _G.C_QuestLog.IsQuestFlaggedCompleted = function(id) return handedIn[id] == true end
     finally(function()
       rawset(_G, "UnitLevel", function() return 8 end)
+      _G.C_QuestLog.IsQuestFlaggedCompleted = flagged
     end)
     _G.C_Map.GetBestMapForUnit = function() return 1434 end
     _G.C_Map.GetPlayerMapPosition = function()
