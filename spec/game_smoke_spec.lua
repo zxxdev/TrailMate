@@ -1160,6 +1160,39 @@ describe("addon smoke test", function()
     assert.is_nil(window.step.shown_text:find("Yenniku", 1, true))
   end)
 
+  it("choosing Stranglethorn Vale at Grom'gol leads with the guide's part there (the user's case)", function()
+    -- Level 37: the guide is "36-39 Desolace", which starts in Desolace and
+    -- has 30 steps in Stranglethorn Vale too.
+    rawset(_G, "UnitLevel", function() return 37 end)
+    rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+    finally(function()
+      rawset(_G, "UnitLevel", function() return 8 end)
+    end)
+    _G.C_Map.GetBestMapForUnit = function() return 1434 end
+    _G.C_Map.GetPlayerMapPosition = function()
+      return { GetXY = function() return 0.326, 0.29 end }
+    end
+    _G.SlashCmdList.TRAILMATE("diario")
+    local window = named.TrailMateFrame
+    local function stepMap()
+      for _, s in ipairs(_G.TrailMateCharDB.plan.steps) do
+        if s.text == window.step.shown_text then
+          return s.mapID
+        end
+      end
+    end
+    _G.SlashCmdList.TRAILMATE("estrategia")
+    local index = output():match("%[(%d+)%] Stranglethorn Vale")
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    assert.equals("Guía: 36-39 Desolace", window.title.shown_text)
+    -- A quest step in Stranglethorn Vale, not Desolace nor the zeppelin.
+    assert.equals(1434, stepMap())
+    assert.is_nil(window.step.shown_text:find("zeppelin", 1, true))
+    -- Back to automatic: the guide's own order again.
+    _G.SlashCmdList.TRAILMATE("zona auto")
+    assert.is_nil(_G.TrailMateCharDB.progress.focus)
+  end)
+
   it("skips a pick-up the quest giver does not offer (Trollbane at Grom'gol, the user's case)", function()
     rawset(_G, "UnitLevel", function() return 34 end)
     rawset(_G, "UnitFactionGroup", function() return "Horde" end)

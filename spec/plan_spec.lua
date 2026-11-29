@@ -219,6 +219,33 @@ describe("Plan", function()
       assert.equals("pending", statuses[4])
     end)
 
+    it("leads with the steps of the zone the player chose, then goes back to its order (the user's case)", function()
+      -- A guide with a part in Desolace (1443) and one in Stranglethorn
+      -- Vale (1434), the player at Grom'gol having chosen Stranglethorn.
+      local p = { version = 1, id = "guide-desolace", steps = {
+        { id = "a1", type = "accept", questID = 1, text = "Pick up: Bone Collector", mapID = 1443, x = 0.5, y = 0.5 },
+        { id = "z", type = "goto", soft = true, text = "Take the zeppelin from Grom'gol", mapID = 1434, x = 0.3,
+          y = 0.3 },
+        { id = "a2", type = "accept", questID = 2, text = "Pick up: Raptor Mastery", mapID = 1434, x = 0.35, y = 0.1 },
+        { id = "a3", type = "accept", questID = 3, text = "Pick up: Headhunting", mapID = 1434, x = 0.32, y = 0.27 },
+      } }
+      local progress = Plan.newProgress(p)
+      local f = helper.facts({ mapID = 1434, x = 0.9, y = 0.9 })
+      assert.equals(1, (Plan.evaluate(p, progress, f))) -- the guide's own order
+      progress.focus = 1434
+      -- The zone's first quest step leads, not the zeppelin out of it.
+      assert.equals(3, (Plan.evaluate(p, progress, f)))
+      f.questLog[2] = { complete = false }
+      assert.equals(4, (Plan.evaluate(p, progress, f)))
+      -- Nothing left there: back to the guide's order.
+      f.questLog[3] = { complete = false }
+      assert.equals(1, (Plan.evaluate(p, progress, f)))
+      -- A step the player picks still wins.
+      f.questLog[2], f.questLog[3] = nil, nil
+      assert.equals("a1", Plan.choose(p, progress, f, 1).id)
+      assert.equals(1, (Plan.evaluate(p, progress, f)))
+    end)
+
     it("lets the player choose which pending step to do now", function()
       local p = sample()
       local progress = Plan.newProgress(p)

@@ -359,7 +359,9 @@ local function refresh()
   ns.Panel.refresh()
 end
 
-local function loadPlan(p, quiet)
+-- opts (optional): { focus = the zone the player chose, whose steps lead
+-- (nil: none) }, for a guide.
+local function loadPlan(p, quiet, opts)
   -- Who each step is about, for the magnifier, where the plan does not say
   -- (a route made from the quest log): from the table of every quest.
   ns.QuestInfo.fill(p and p.steps, ns.QUEST_INFO)
@@ -370,6 +372,9 @@ local function loadPlan(p, quiet)
   end
   plan = p
   progress = Plan.ensureProgress(p, cdb.progress)
+  if opts then
+    progress.focus = opts.focus
+  end
   cdb.plan, cdb.progress = p, progress
   current, arrowStep = nil, false
   if not quiet then
@@ -644,7 +649,9 @@ local function loadGuide(quiet, repick)
     needs = ns.GUIDE_QUESTS, done = function(id) return Api.turnedIn(id) == true end,
     inLog = function(id) return inLog[id] == true end })
   local same = plan and plan.id == p.id
-  loadPlan(p, true)
+  -- The zone the player chose leads in the guide, wherever its part there
+  -- is (the guide's own order once it is done).
+  loadPlan(p, true, { focus = focus })
   local left = {}
   for q in pairs(gone) do
     left[#left + 1] = Api.knownQuestTitle(q) or L["Quest %d"]:format(q)
