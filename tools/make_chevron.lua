@@ -1,0 +1,79 @@
+-- Draws the chevron of the flight map's notice: a gold "^" with a dark
+-- edge, pointing up at the point to fly to. Two of them climb and fade in
+-- turn between the notice and the point, as the game's tutorial pointer
+-- does for a quest objective (the user's video). That pointer
+-- (NPE_TutorialPointerFrame) is not in Forever's client, so TrailMate draws
+-- its own, in the same gold as the ring (tools/make_ring.lua).
+--
+-- Run it from the repository root (in the VM): lua tools/make_chevron.lua
+
+local M = {}
+
+M.SIZE = 32
+-- The "^": its tip and the ends of its two arms, in pixels of the picture
+-- (y down), half the width of an arm and the dark edge round it.
+M.TIP = { 16, 9 }
+M.LEFT, M.RIGHT = { 4, 23 }, { 28, 23 }
+M.HALF, M.EDGE = 2.5, 1.5
+
+local GOLD = { 1.00, 0.80, 0.22 }
+local DARK = { 0.23, 0.15, 0.00 }
+
+local function clamp(v)
+  return v < 0 and 0 or (v > 1 and 1 or v)
+end
+
+local function mix(a, b, t)
+  return a + (b - a) * t
+end
+
+-- Distance from (x, y) to the segment a-b.
+local function toSegment(x, y, a, b)
+  local dx, dy = b[1] - a[1], b[2] - a[2]
+  local t = clamp(((x - a[1]) * dx + (y - a[2]) * dy) / (dx * dx + dy * dy))
+  local px, py = a[1] + t * dx, a[2] + t * dy
+  return math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
+end
+
+--- The chevron at pixel (px, py): r, g, b, a from 0 to 1.
+function M.chevron(px, py)
+  local x, y = px + 0.5, py + 0.5
+  local d = math.min(toSegment(x, y, M.LEFT, M.TIP), toSegment(x, y, M.TIP, M.RIGHT))
+  local alpha = clamp(M.HALF + M.EDGE + 0.5 - d)
+  if alpha == 0 then
+    return DARK[1], DARK[2], DARK[3], 0
+  end
+  -- Gold along the arms, the dark edge round them (antialiased).
+  local edge = clamp(d - M.HALF + 0.5)
+  return mix(GOLD[1], DARK[1], edge), mix(GOLD[2], DARK[2], edge), mix(GOLD[3], DARK[3], edge), alpha
+end
+
+local function byte(v)
+  return string.char(math.floor(clamp(v) * 255 + 0.5))
+end
+
+--- The picture as an uncompressed 32-bit TGA file (rows bottom-up).
+function M.tga()
+  local s = M.SIZE
+  local out = { string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, s % 256, math.floor(s / 256), s % 256,
+    math.floor(s / 256), 32, 8) }
+  for py = s - 1, 0, -1 do
+    local row = {}
+    for px = 0, s - 1 do
+      local r, g, b, a = M.chevron(px, py)
+      row[#row + 1] = byte(b) .. byte(g) .. byte(r) .. byte(a)
+    end
+    out[#out + 1] = table.concat(row)
+  end
+  return table.concat(out)
+end
+
+if arg and arg[0] and arg[0]:match("make_chevron%.lua$") then
+  local path = (arg[1] or "TrailMate/media") .. "/Chevron.tga"
+  local file = assert(io.open(path, "wb"))
+  file:write(M.tga())
+  file:close()
+  print(path)
+end
+
+return M
