@@ -416,4 +416,6 @@ ns.LOCALES.ruRU = {
     "Путь к подземелью твоей группы (или к одному из списка); руководство ждёт",
   ["On that way: a quest to pick up first (0: the entrance)"] = "На этом пути: сначала взять задание (0: вход)",
   ["What the group finder exposes (for bug reports)"] = "Что показывает поиск группы (для отчётов об ошибках)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Отмеченного задания больше нет в журнале: назад к пути в %s.",
 }

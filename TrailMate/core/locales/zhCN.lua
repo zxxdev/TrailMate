@@ -415,4 +415,6 @@ ns.LOCALES.zhCN = {
     "前往你队伍的地下城（或列表中的一个）的路线；指南暂停等待",
   ["On that way: a quest to pick up first (0: the entrance)"] = "在这条路上：先接一个任务（0：入口）",
   ["What the group finder exposes (for bug reports)"] = "队伍查找器提供的信息（用于报告问题）",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "你标记的任务已不在日志中：回到前往 %s 的路线。",
 }

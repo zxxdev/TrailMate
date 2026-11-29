@@ -849,18 +849,23 @@ function Api.lfgActivityInfo(activityID)
     maxLevel = info.maxLevelSuggestion or info.maxLevel, categoryID = info.categoryID }
 end
 
--- Fields of other players (and of the player's own listing) never written.
-local PRIVATE_FIELDS = { name = true, comment = true, voiceChat = true, leaderName = true, leaderGuid = true,
-  leaderOverallDungeonScore = true, leaderDungeonScoreInfo = true, leaderPvpRatingInfo = true, partyGUID = true }
+-- The only fields written of a listing (the player's own, or someone else's
+-- group signed up for): what it is for and how it works, never who is in it
+-- (names, notes, friends, guild mates, scores). A list of what may go, not
+-- of what may not: a field the client adds later stays out.
+local LISTING_FIELDS = { activityID = true, activityIDs = true, isDelisted = true, autoAccept = true,
+  privateGroup = true, requiredItemLevel = true, requiredHonorLevel = true, numMembers = true, questID = true,
+  playstyle = true, duration = true, isWarMode = true, crossFactionListing = true }
 
--- "key=value key=value" of a table's plain fields, sorted, private ones out.
-local function fields(t)
+-- "key=value key=value" of a table's plain fields, sorted; with only, just
+-- those fields.
+local function fields(t, only)
   if type(t) ~= "table" then
     return tostring(t)
   end
   local keys = {}
   for k in pairs(t) do
-    if not PRIVATE_FIELDS[k] then
+    if not only or only[k] then
       keys[#keys + 1] = k
     end
   end
@@ -916,11 +921,12 @@ function Api.lfgProbe()
     end
   end
   local listed = safe(L.HasActiveEntryInfo)
-  lines[#lines + 1] = ("listed %s %s"):format(tostring(listed), listed and fields(safe(L.GetActiveEntryInfo)) or "")
+  lines[#lines + 1] = ("listed %s %s"):format(tostring(listed), listed and fields(safe(L.GetActiveEntryInfo), LISTING_FIELDS)
+    or "")
   for _, resultID in ipairs(safe(L.GetApplications) or {}) do
     local _, status, pending = safe(L.GetApplicationInfo, resultID)
     lines[#lines + 1] = ("applied %s status %s pending %s %s"):format(tostring(resultID), tostring(status),
-      tostring(pending), fields(safe(L.GetSearchResultInfo, resultID)))
+      tostring(pending), fields(safe(L.GetSearchResultInfo, resultID), LISTING_FIELDS))
   end
   local _, kind = safe(IsInInstance)
   lines[#lines + 1] = ("group %s raid %s leader %s instance %s"):format(tostring(safe(IsInGroup)),

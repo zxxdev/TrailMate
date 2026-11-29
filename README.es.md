@@ -170,7 +170,7 @@ lua tools/make_arrow.lua   # media/Arrow.tga: la flecha, 128 ángulos
 lua tools/make_icon.lua    # media/Icon*.tga: la medalla con la huella, una por compañero
 lua tools/make_pin.lua     # media/Pin.tga: el alfiler del mapa
 lua tools/make_ring.lua    # media/Ring.tga, Glow.tga: la marca del mapa de vuelos
-lua tools/make_chevron.lua # media/Chevron.tga: los chevrones bajo el aviso del mapa de vuelos
+lua tools/make_chevron.lua # media/Chevron.tga, ChevronGlow.tga: los chevrones bajo el aviso del mapa de vuelos y su brillo
 ```
 
 ## Próximos pasos

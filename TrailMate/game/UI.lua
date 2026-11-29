@@ -1538,7 +1538,7 @@ local function showFlightHelp(button, say)
   local half = (type(h) == "number" and h > 0) and h / 2 or 12
   -- Under the point: the pin stands above it, so the box never turns round
   -- to go up there.
-  local ok = pcall(H.Show, H, button, {
+  local ok, shown = pcall(H.Show, H, button, {
     text = say,
     buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
     targetPoint = H.Point and H.Point.BottomEdgeCenter,
@@ -1549,6 +1549,9 @@ local function showFlightHelp(button, say)
     autoEdgeFlipping = false,
     useParentStrata = true,
   }, button)
+  -- The game may turn it down without an error (it says false): then no
+  -- chevrons without their box, and the chat says it.
+  ok = ok and shown ~= false
   if ok then
     UI.flightHelp = { parent = button, text = say }
     showChevrons(button)
@@ -1608,7 +1611,11 @@ function UI.markFlight(button, L, name)
   -- The point's name without its zone ("Shadowprey Village, Desolace"):
   -- the arrow already shows where, and it fits one line.
   local place = name and (name:match("^(.-),%s") or name)
-  return place ~= nil and showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(place))
+  if not place then
+    hideFlightHelp() -- no notice left at another point
+    return false
+  end
+  return showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(place))
 end
 
 --- The flight map closed: no mark.

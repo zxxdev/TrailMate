@@ -289,7 +289,20 @@ local function updateMarked()
   local view = ns.Marked.view(detour.marked, Api.questTitle(detour.marked) or (entry and entry.title), log, L)
   if not view then
     detour, arrowStep = nil, false
-    say(L["Your marked quest is no longer in the log: back to the guide."])
+    -- Marked on the way to a group's dungeon: back to that way, as with the
+    -- window's button (else it stayed kept, unseen, until a loading screen).
+    local way
+    for _, d in ipairs(cdb.groupTrip and ns.DUNGEONS or {}) do
+      if d.id == cdb.groupTrip then
+        way = d
+      end
+    end
+    if way then
+      say(L["Your marked quest is no longer in the log: back to the way to %s."]:format(way.name))
+      startGroupTrip(way.id, true)
+    else
+      say(L["Your marked quest is no longer in the log: back to the guide."])
+    end
     return false
   end
   -- Who it is about, for the magnifier: looked up once per kind (the
@@ -1231,11 +1244,15 @@ local function backToPlan()
     -- The game stops following the marked quest (the guide's own quest is
     -- followed again just below), so marking it again is a fresh click.
     Api.clearSuperTrack()
-    -- Marked on the way to a group's dungeon: that way goes on.
-    if cdb.groupTrip then
-      startGroupTrip(cdb.groupTrip, true)
-      return
-    end
+  end
+  -- A quest marked, or a trainer found, on the way to a group's dungeon:
+  -- that way goes on (it is never left kept but unseen, to come back by
+  -- itself at the next loading screen).
+  if not leftGroup and cdb.groupTrip then
+    startGroupTrip(cdb.groupTrip, true)
+    return
+  end
+  if marked then
     -- Marked on the way to another zone: the trip goes on.
     local trip, here = cdb.trip, Api.position()
     if trip and here and here ~= trip.zone then

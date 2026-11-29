@@ -417,4 +417,6 @@ ns.LOCALES.ptBR = {
     "O caminho para a masmorra do seu grupo (ou para uma da lista); o guia espera",
   ["On that way: a quest to pick up first (0: the entrance)"] = "Nesse caminho: uma missão para pegar antes (0: a entrada)",
   ["What the group finder exposes (for bug reports)"] = "O que o localizador de grupo mostra (para relatar erros)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Sua missão marcada não está mais no registro: de volta ao caminho para %s.",
 }

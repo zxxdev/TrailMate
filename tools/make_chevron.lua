@@ -1,6 +1,6 @@
 -- Draws the chevron of the flight map's notice: a gold "^" with a dark
--- edge, pointing up at the point to fly to. Two of them climb and fade in
--- turn between the notice and the point, as the game's tutorial pointer
+-- edge, pointing up at the point to fly to, and its glow. Two of them light
+-- up in turn between the notice and the point, as the game's tutorial pointer
 -- does for a quest objective (the user's video). That pointer
 -- (NPE_TutorialPointerFrame) is not in Forever's client, so TrailMate draws
 -- its own, in the same gold as the ring (tools/make_ring.lua).

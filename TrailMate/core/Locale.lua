@@ -442,6 +442,8 @@ local esES = {
   ["On that way: a quest to pick up first (0: the entrance)"] =
     "En ese camino: una misión que coger antes (0: la entrada)",
   ["What the group finder exposes (for bug reports)"] = "Qué ofrece el buscador de grupo (para informar de fallos)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Tu misión marcada ya no está en el diario: vuelves al camino a %s.",
 }
 
 local L = setmetatable({}, {

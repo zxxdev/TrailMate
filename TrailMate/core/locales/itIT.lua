@@ -416,4 +416,6 @@ ns.LOCALES.itIT = {
     "La strada verso la spedizione del tuo gruppo (o una della lista); la guida aspetta",
   ["On that way: a quest to pick up first (0: the entrance)"] = "Su quella strada: una missione da prendere prima (0: l'ingresso)",
   ["What the group finder exposes (for bug reports)"] = "Cosa mostra la ricerca gruppo (per segnalare errori)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "La tua missione segnata non è più nel registro: torni alla strada verso %s.",
 }

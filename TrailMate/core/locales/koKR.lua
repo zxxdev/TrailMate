@@ -415,4 +415,6 @@ ns.LOCALES.koKR = {
     "파티 던전(또는 목록의 던전)으로 가는 길; 가이드는 기다립니다",
   ["On that way: a quest to pick up first (0: the entrance)"] = "그 길에서: 먼저 받을 퀘스트 (0: 입구)",
   ["What the group finder exposes (for bug reports)"] = "파티 찾기가 보여 주는 것 (오류 보고용)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "표시한 퀘스트가 목록에 없습니다: %s 가는 길로 돌아갑니다.",
 }

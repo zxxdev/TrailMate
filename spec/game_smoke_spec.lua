@@ -1531,6 +1531,25 @@ describe("addon smoke test", function()
       assert.equals("dungeon go", chip.cmd)
       chip.scripts.OnClick(chip)
       assert.equals("Razorfen Downs", window.title.shown_text)
+      -- A quest marked on the way: back from it, the way goes on, not the
+      -- guide; and when the marked quest leaves the log, too (the review's
+      -- case: the way stayed kept, unseen, and came back at a loading screen).
+      _G.C_SuperTrack.GetSuperTrackedQuestID = function() return superTracked end
+      superTracked = 11
+      fire("SUPER_TRACKING_CHANGED")
+      assert.equals("Tu misión marcada", window.title.shown_text)
+      window.back.scripts.OnClick(window.back)
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      assert.equals(722, _G.TrailMateCharDB.groupTrip)
+      superTracked = 11
+      fire("SUPER_TRACKING_CHANGED")
+      assert.equals("Tu misión marcada", window.title.shown_text)
+      local jabalies = table.remove(quests, 2)
+      fire("QUEST_LOG_UPDATE")
+      tick()
+      table.insert(quests, 2, jabalies)
+      assert.matches("vuelves al camino a Razorfen Downs", output())
+      assert.equals("Razorfen Downs", window.title.shown_text)
       -- A /reload on the way: the way goes on.
       fire("PLAYER_ENTERING_WORLD", false, true)
       tick()

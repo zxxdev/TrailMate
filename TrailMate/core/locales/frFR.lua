@@ -417,4 +417,6 @@ ns.LOCALES.frFR = {
     "Le chemin vers le donjon de ton groupe (ou vers un de la liste) ; le guide attend",
   ["On that way: a quest to pick up first (0: the entrance)"] = "Sur ce chemin : une quête à prendre d'abord (0 : l'entrée)",
   ["What the group finder exposes (for bug reports)"] = "Ce que montre la recherche de groupe (pour signaler des bugs)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Ta quête marquée n'est plus dans le journal : retour au chemin vers %s.",
 }

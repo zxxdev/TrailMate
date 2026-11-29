@@ -415,4 +415,6 @@ ns.LOCALES.zhTW = {
     "前往你隊伍的地城（或列表中的一個）的路線；指南暫停等待",
   ["On that way: a quest to pick up first (0: the entrance)"] = "在這條路上：先接一個任務（0：入口）",
   ["What the group finder exposes (for bug reports)"] = "隊伍搜尋器提供的資訊（用於回報問題）",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "你標記的任務已不在日誌中：回到前往 %s 的路線。",
 }

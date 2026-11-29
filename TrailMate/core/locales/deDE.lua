@@ -415,4 +415,6 @@ ns.LOCALES.deDE = {
     "Der Weg zum Dungeon deiner Gruppe (oder zu einem der Liste); der Leitfaden wartet",
   ["On that way: a quest to pick up first (0: the entrance)"] = "Auf diesem Weg: zuerst eine Quest holen (0: der Eingang)",
   ["What the group finder exposes (for bug reports)"] = "Was die Gruppensuche bietet (für Fehlerberichte)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Deine markierte Quest ist nicht mehr im Log: zurück zum Weg nach %s.",
 }
