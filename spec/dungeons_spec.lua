@@ -167,4 +167,138 @@ describe("Dungeons", function()
     assert.equals(brd.entrances[2], e)
     assert.equals(far, Dungeons.entrance(brd, nil))
   end)
+
+  describe("group finder", function()
+    -- The dungeon activities as the game client of Forever names them
+    -- (/tm lfg, 1.60.1).
+    local GAME_NAMES = {
+      [798] = "Ragefire Chasm", [799] = "Deadmines", [796] = "Wailing Caverns", [800] = "Shadowfang Keep",
+      [801] = "Blackfathom Deeps", [803] = "Gnomeregan", [804] = "Razorfen Kraul",
+      [805] = "Scarlet Monastery - Graveyard", [829] = "Scarlet Monastery - Library",
+      [827] = "Scarlet Monastery - Armory", [828] = "Scarlet Monastery - Cathedral", [806] = "Razorfen Downs",
+      [807] = "Uldaman", [808] = "Zul'Farrak", [809] = "Maraudon", [810] = "Sunken Temple",
+      [811] = "Blackrock Depths", [812] = "Lower Blackrock Spire", [837] = "Upper Blackrock Spire",
+      [813] = "Dire Maul (East)", [814] = "Dire Maul (West)", [815] = "Dire Maul (North)", [797] = "Scholomance",
+      [816] = "Stratholme (Main Gate)", [1603] = "Stratholme (Service Gate)",
+    }
+
+    it("knows every activity of the game's group finder for the dungeons it has", function()
+      assert(loadfile("TrailMate/data/GroupFinder.lua"))("TrailMate", ns)
+      local byID, has = ns.GROUP_FINDER, {}
+      for activity, id in pairs(byID) do
+        local d = Dungeons.forActivity(data, activity, nil, byID)
+        assert.is_not_nil(d, activity)
+        assert.equals(id, d.id)
+        has[d.name] = true
+        -- The table and the English name agree (Sunken Temple is the
+        -- only one the name alone cannot tell).
+        if activity ~= 810 then
+          assert.equals(d, Dungeons.forActivity(data, activity, GAME_NAMES[activity]), GAME_NAMES[activity])
+        end
+      end
+      assert.equals(byName("The Temple of Atal'Hakkar"), Dungeons.forActivity(data, 810, "Sunken Temple", byID))
+      -- Every dungeon but The Stockade (no activity in the game) is there.
+      for _, d in ipairs(data) do
+        assert.equals(d.name ~= "The Stockade", has[d.name] == true, d.name)
+      end
+    end)
+
+    it("finds the dungeon of an activity by its id, else by its English name", function()
+      local rfd = byName("Razorfen Downs")
+      assert.equals(rfd, Dungeons.forActivity(data, 999, nil, { [999] = 722 }))
+      assert.equals(rfd, Dungeons.forActivity(data, 1, "Razorfen Downs"))
+      -- The game's own wording: no "The", a wing, a part of the spire.
+      assert.equals(byName("The Deadmines"), Dungeons.forActivity(data, 1, "Deadmines"))
+      assert.equals(byName("Scarlet Monastery"), Dungeons.forActivity(data, 1, "Scarlet Monastery - Library"))
+      assert.equals(byName("Blackrock Spire"), Dungeons.forActivity(data, 1, "Lower Blackrock Spire"))
+      -- Razorfen Kraul is not Razorfen Downs (nor the other way round).
+      assert.equals(byName("Razorfen Kraul"), Dungeons.forActivity(data, 1, "Razorfen Kraul"))
+      -- A raid, a name in another language, nothing: no dungeon.
+      assert.is_nil(Dungeons.forActivity(data, 1, "Molten Core"))
+      assert.is_nil(Dungeons.forActivity(data, 1, "Cavernas de Brazanegra"))
+      assert.is_nil(Dungeons.forActivity(data, 1, nil))
+      -- The id table wins over the name.
+      assert.equals(rfd, Dungeons.forActivity(data, 5, "Razorfen Kraul", { [5] = 722 }))
+    end)
+
+    it("tells once, keeps the dungeon while in the group and stops offering once there", function()
+      local rfd, sm = byName("Razorfen Downs"), byName("Scarlet Monastery")
+      -- Listed: new, offered.
+      local state, isNew = Dungeons.watch(nil, { found = rfd, inGroup = false })
+      assert.is_true(isNew)
+      assert.is_true(Dungeons.offering(state))
+      -- Still listed: not new again.
+      state, isNew = Dungeons.watch(state, { found = rfd, inGroup = true })
+      assert.is_false(isNew)
+      -- The group is full and the game takes it off the list: kept.
+      state, isNew = Dungeons.watch(state, { found = nil, inGroup = true })
+      assert.is_false(isNew)
+      assert.equals(722, state.id)
+      -- Inside it: no more offers, even back outside with the same group.
+      state = Dungeons.watch(state, { found = nil, inGroup = true, inside = rfd })
+      assert.is_false(Dungeons.offering(state))
+      state, isNew = Dungeons.watch(state, { found = rfd, inGroup = true })
+      assert.is_false(isNew)
+      assert.is_false(Dungeons.offering(state))
+      -- Another dungeon: new again.
+      state, isNew = Dungeons.watch(state, { found = sm, inGroup = true })
+      assert.is_true(isNew)
+      assert.is_true(Dungeons.offering(state))
+      -- Inside another dungeon: still offered.
+      state = Dungeons.watch(state, { found = sm, inGroup = true, inside = rfd })
+      assert.is_true(Dungeons.offering(state))
+      -- No listing and no group: forgotten.
+      state, isNew = Dungeons.watch(state, { found = nil, inGroup = false })
+      assert.is_nil(state)
+      assert.is_false(isNew)
+      assert.is_false(Dungeons.offering(nil))
+    end)
+
+    it("lists the quests to pick up on the way, and the arrow goes to the one chosen (the user's case)", function()
+      local rfd = byName("Razorfen Downs")
+      local view = Dungeons.groupView(rfd, { who = hunter, level = 37 })
+      assert.equals(rfd, view.dungeon)
+      -- Horde only, the ones that start outside: the escort's scroll and
+      -- the ones after another quest stay out.
+      assert.same({ "A Host of Evil", "The Coldbringer's Eye", "Bring the End" }, names(view.quests))
+      assert.equals(0, view.inLog)
+      -- Where each is: The Barrens (by the entrance), Mulgore, Undercity.
+      local maps = {}
+      for _, q in ipairs(view.quests) do
+        maps[#maps + 1] = q.m
+      end
+      assert.same({ 1413, 1412, 1458 }, maps)
+      -- No quest chosen: the entrance.
+      local target, q = Dungeons.groupTarget(view, nil)
+      assert.same({ mapID = 1413, x = 0.49, y = 0.939 }, target)
+      assert.is_nil(q)
+      -- Bring the End chosen: Andrew Brownell in Undercity.
+      target, q = Dungeons.groupTarget(view, 3341)
+      assert.same({ mapID = 1458, x = 0.74, y = 0.333 }, target)
+      assert.equals("Andrew Brownell", q.npc)
+      -- Picked up: out of the list, and the arrow goes back to the entrance.
+      local log = { [3341] = true }
+      view = Dungeons.groupView(rfd, { who = hunter, level = 37, inLog = function(id)
+        return log[id] == true
+      end })
+      assert.same({ "A Host of Evil", "The Coldbringer's Eye" }, names(view.quests))
+      assert.equals(1, view.inLog)
+      target, q = Dungeons.groupTarget(view, 3341)
+      assert.same({ mapID = 1413, x = 0.49, y = 0.939 }, target)
+      assert.is_nil(q)
+      -- At level 34, Bring the End is not open yet.
+      view = Dungeons.groupView(rfd, { who = hunter, level = 34 })
+      assert.same({ "A Host of Evil", "The Coldbringer's Eye" }, names(view.quests))
+    end)
+
+    it("puts the nearest quest giver first when it can tell", function()
+      local rfd = byName("Razorfen Downs")
+      local view = Dungeons.groupView(rfd, { who = hunter, level = 37, distance = function(p)
+        return ({ [1458] = 100, [1412] = 500, [1413] = 900 })[p.m]
+      end })
+      assert.same({ "Bring the End", "The Coldbringer's Eye", "A Host of Evil" }, names(view.quests))
+      -- The entrance is still the dungeon's (it has one).
+      assert.equals(rfd.entrances[1], view.entrance)
+    end)
+  end)
 end)

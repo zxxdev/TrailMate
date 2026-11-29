@@ -2,6 +2,15 @@
 
 Each version has its release on GitHub with the addon (`TrailMate-<version>.zip`, to copy into `World of Warcraft/_forever_/Interface/AddOns/`) and the companion bridge for Windows (`trailmate-bridge.exe`, optional).
 
+## 0.5.3-beta
+
+- **The dungeon of your group:** when you list a group in the game's group finder, or sign up for someone's, TrailMate finds the dungeon (in any language: by the activity's id, read from Forever's client) and says so once, with a bar under the window: "Group: Razorfen Downs - Take me". Your guide is left alone until you click it. Clicked, the arrow takes you to the entrance (by flight when that is quicker) and the window lists the dungeon's quests you can still pick up on the way, each with where it is; click one and the arrow goes to its quest giver first, then back to the entrance. None goes into your guide by itself. Inside the dungeon, its own view takes over; afterwards you are back on your guide. "Back to the guide" leaves the way, and the bar offers it again. Without the group finder, `/tm dungeon go <number>` (`/tm mazmorra ir`) does the same for a dungeon of the list. The Stockade has no activity in the group finder, and Forever's new dungeons are not in TrailMate's data yet.
+- **The flight map says where to fly:** under the point to fly to, the game's own notice (a dark box with a glowing gold edge, as for a quest objective) says "Fly to Shadowprey Village", and two gold chevrons between it and the point light up one after the other towards it, with a glow, besides the gold ring and the pin.
+- **A zone you choose leads in the guide:** a guide may have parts in several zones (TUGs' 36-39 Desolace has 30 steps in Stranglethorn Vale). Choosing Stranglethorn Vale at Grom'gol kept you on the guide's step in Desolace; now the guide's steps in the zone you chose come first, in the window and its next steps, with the zone as the title and the count of its steps there. Then the guide goes on in its own order. The zones where your guide has steps left are listed to choose too: at level 39, Desolace was not.
+- Choosing the zone you are in ended nothing: a trip to the zone chosen before (Badlands) stayed in the window and on the arrow. Now a new choice ends it.
+- The next steps under the current one have the icon of their kind, so they read as steps you can click.
+- `/tm lfg` writes what the group finder shows (no names of players), for bug reports.
+
 ## 0.5.2-beta
 
 - **Objects in the preview:** a quest about a chest or another object (Reclaimed Treasures in Uldaman: the Garrett Family Chest) now has its magnifier too, inside the dungeon and on the step. The preview shows its 3D model like a creature's, with *Search* and the object's name; when there is none, the icon of the item you take from it.

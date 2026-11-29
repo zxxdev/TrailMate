@@ -768,6 +768,177 @@ function Api.dungeon()
   return true, type(name) == "string" and name or nil, type(mapID) == "number" and mapID or nil
 end
 
+-- The group finder (C_LFGList) -------------------------------------------------
+
+--- True when the player is in a party or a raid.
+function Api.inGroup()
+  return safe(IsInGroup) == true
+end
+
+--- False when the client says it has no such texture file; true when it
+--- has it, or cannot say (the texture is tried then).
+function Api.iconExists(path)
+  local fn = rawget(_G, "GetFileIDFromPath")
+  if type(fn) ~= "function" then
+    return true
+  end
+  return safe(fn, path) ~= nil
+end
+
+-- The activity ids of an entry or a search result: newer clients give a list
+-- (activityIDs), older ones a single activityID.
+local function activityIDs(info)
+  local ids = {}
+  if type(info) ~= "table" then
+    return ids
+  end
+  if type(info.activityIDs) == "table" then
+    for _, id in ipairs(info.activityIDs) do
+      if type(id) == "number" then
+        ids[#ids + 1] = id
+      end
+    end
+  elseif type(info.activityID) == "number" then
+    ids[1] = info.activityID
+  end
+  return ids
+end
+
+-- An application still alive: waiting, or invited, or just accepted.
+local LIVE_APPLICATION = { applied = true, invited = true, inviteaccepted = true }
+
+--- What the group finder says the player is going for: { { activityID,
+--- source = "listed" | "applied" } }, the group's own listing first (the
+--- player listed it, or is in a group that is listed), then the groups
+--- applied to. Empty when nothing (or the client has no group finder).
+function Api.lfgActivities()
+  local out, seen = {}, {}
+  local L = rawget(_G, "C_LFGList")
+  if type(L) ~= "table" then
+    return out
+  end
+  local function add(ids, source)
+    for _, id in ipairs(ids) do
+      if not seen[id] then
+        seen[id] = true
+        out[#out + 1] = { activityID = id, source = source }
+      end
+    end
+  end
+  if safe(L.HasActiveEntryInfo) then
+    add(activityIDs(safe(L.GetActiveEntryInfo)), "listed")
+  end
+  for _, resultID in ipairs(safe(L.GetApplications) or {}) do
+    local _, status = safe(L.GetApplicationInfo, resultID)
+    if LIVE_APPLICATION[status] then
+      add(activityIDs(safe(L.GetSearchResultInfo, resultID)), "applied")
+    end
+  end
+  return out
+end
+
+--- The game's facts about an activity: { name, mapID, minLevel, maxLevel,
+--- categoryID } or nil. mapID is whatever the client gives (may be nil).
+function Api.lfgActivityInfo(activityID)
+  local L = rawget(_G, "C_LFGList")
+  local info = type(L) == "table" and safe(L.GetActivityInfoTable, activityID)
+  if type(info) ~= "table" then
+    return nil
+  end
+  return { name = info.fullName or info.shortName, mapID = info.mapID, minLevel = info.minLevel,
+    maxLevel = info.maxLevelSuggestion or info.maxLevel, categoryID = info.categoryID }
+end
+
+-- The only fields written of a listing (the player's own, or someone else's
+-- group signed up for): what it is for and how it works, never who is in it
+-- (names, notes, friends, guild mates, scores). A list of what may go, not
+-- of what may not: a field the client adds later stays out.
+local LISTING_FIELDS = { activityID = true, activityIDs = true, isDelisted = true, autoAccept = true,
+  privateGroup = true, requiredItemLevel = true, requiredHonorLevel = true, numMembers = true, questID = true,
+  playstyle = true, duration = true, isWarMode = true, crossFactionListing = true }
+
+-- "key=value key=value" of a table's plain fields, sorted; with only, just
+-- those fields.
+local function fields(t, only)
+  if type(t) ~= "table" then
+    return tostring(t)
+  end
+  local keys = {}
+  for k in pairs(t) do
+    if not only or only[k] then
+      keys[#keys + 1] = k
+    end
+  end
+  table.sort(keys, function(a, b)
+    return tostring(a) < tostring(b)
+  end)
+  local parts = {}
+  for _, k in ipairs(keys) do
+    local v = t[k]
+    if type(v) == "table" then
+      local items = {}
+      for i, e in ipairs(v) do
+        if i > 12 then
+          items[#items + 1] = "..."
+          break
+        end
+        items[#items + 1] = type(e) == "table" and "{}" or tostring(e)
+      end
+      parts[#parts + 1] = ("%s={%s}"):format(tostring(k), table.concat(items, ","))
+    else
+      parts[#parts + 1] = ("%s=%s"):format(tostring(k), tostring(v))
+    end
+  end
+  return table.concat(parts, " ")
+end
+
+--- Lines describing what the group finder exposes on this client, to build
+--- the activity -> dungeon table: every category and activity, the player's
+--- listing and applications. No names of players, nothing personal.
+function Api.lfgProbe()
+  local lines = {}
+  local L = rawget(_G, "C_LFGList")
+  if type(L) ~= "table" then
+    return { "C_LFGList: missing" }
+  end
+  local present = {}
+  for _, fn in ipairs({ "GetAvailableCategories", "GetLfgCategoryInfo", "GetCategoryInfo", "GetAvailableActivities",
+    "GetActivityInfoTable", "HasActiveEntryInfo", "GetActiveEntryInfo", "GetApplications", "GetApplicationInfo",
+    "GetSearchResultInfo", "GetAvailableActivityGroups", "GetActivityGroupInfo" }) do
+    present[#present + 1] = fn .. (type(L[fn]) == "function" and "+" or "-")
+  end
+  lines[#lines + 1] = "functions " .. table.concat(present, " ")
+  for _, cat in ipairs(safe(L.GetAvailableCategories) or {}) do
+    local info = safe(L.GetLfgCategoryInfo, cat)
+    local catName = type(info) == "table" and info.name or safe(L.GetCategoryInfo, cat)
+    -- A category's name is the game's, not a player's: kept.
+    lines[#lines + 1] = ("category %s %s"):format(tostring(cat), tostring(catName))
+    for _, id in ipairs(safe(L.GetAvailableActivities, cat) or {}) do
+      local a = safe(L.GetActivityInfoTable, id)
+      -- The activity's own name is the game's (a dungeon's): kept.
+      lines[#lines + 1] = ("activity %s fullName=%s %s"):format(tostring(id),
+        tostring(type(a) == "table" and a.fullName), fields(a))
+    end
+  end
+  local listed = safe(L.HasActiveEntryInfo)
+  local entry = listed and fields(safe(L.GetActiveEntryInfo), LISTING_FIELDS) or ""
+  lines[#lines + 1] = ("listed %s %s"):format(tostring(listed), entry)
+  for _, resultID in ipairs(safe(L.GetApplications) or {}) do
+    local _, status, pending = safe(L.GetApplicationInfo, resultID)
+    lines[#lines + 1] = ("applied %s status %s pending %s %s"):format(tostring(resultID), tostring(status),
+      tostring(pending), fields(safe(L.GetSearchResultInfo, resultID), LISTING_FIELDS))
+  end
+  local _, kind = safe(IsInInstance)
+  lines[#lines + 1] = ("group %s raid %s leader %s instance %s"):format(tostring(safe(IsInGroup)),
+    tostring(safe(IsInRaid)), tostring(safe(UnitIsGroupLeader, "player")), tostring(kind))
+  local ids = {}
+  for _, a in ipairs(Api.lfgActivities()) do
+    ids[#ids + 1] = ("%d(%s)"):format(a.activityID, a.source)
+  end
+  lines[#lines + 1] = "going for " .. (#ids > 0 and table.concat(ids, " ") or "nothing")
+  return lines
+end
+
 function Api.position()
   if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then
     return nil
@@ -1232,6 +1403,10 @@ Api.PROBES = {
   "C_Map.GetMapPosFromWorldPos", "CreateVector2D", "C_QuestLine.GetAvailableQuestLines",
   "IsSpellKnown", "IsPlayerSpell", "C_SuperTrack.SetSuperTrackedQuestID", "C_SuperTrack.GetSuperTrackedQuestID",
   "C_QuestLog.AddQuestWatch", "C_QuestLog.SetSelectedQuest", "C_QuestLog.GetLogIndexForQuestID",
+  -- The game's own tutorial notice (a glowing box with an arrow), for the
+  -- flight map; and the group finder.
+  "HelpTip.Show", "HelpTip.Hide", "NPE_TutorialPointerFrame.Show", "C_LFGList.GetActiveEntryInfo",
+  "C_LFGList.GetActivityInfoTable", "C_LFGList.GetApplications",
 }
 
 --- Lines describing what this client exposes. No names, nothing personal.

@@ -34,6 +34,7 @@ read_globals = {
   "SetBinding", "SaveBindings", "GetBindingAction", "GetCurrentBindingSet", "GetAddOnInfo", "SetCVar",
   "Settings", "SettingsPanel", "HideUIPanel", "InterfaceOptions_AddCategory", "InterfaceOptionsFrame",
   "InterfaceOptionsFrame_OpenToCategory", "PixelUtil", "IsInInstance", "GetInstanceInfo",
+  "IsInGroup", "IsInRaid", "UnitIsGroupLeader",
   "debugprofilestop", "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage",
   "NumTaxiNodes", "TaxiNodeName", "TaxiNodeGetType", "GetFileIDFromPath",
 }

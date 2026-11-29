@@ -414,6 +414,36 @@ local esES = {
   ["This client shows no talent trees."] = "Este cliente no muestra árboles de talentos.",
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "Guía hecha con los árboles clásicos, sin comprobar en Forever: %d de %d nombres están en el tuyo.",
+  -- The group finder's dungeon.
+  ["Close"] = "Cerrar",
+  ["Fly to %s"] = "Vuela a %s",
+  ["Group: %s"] = "Grupo: %s",
+  ["Group finder"] = "Buscador de grupo",
+  ["1 quest on the way: click it to get it first"] = "1 misión de camino: pulsa para ir antes",
+  ["%d quests on the way: click one to get it first"] = "%d misiones de camino: pulsa una para ir antes",
+  ["No quests to pick up. Enemies of level %d-%d."] = "Sin misiones que coger. Enemigos de nivel %d-%d.",
+  ["Straight to the entrance"] = "Directo a la entrada",
+  ["+%d more: click to list them in chat"] = "+%d más: pulsa para verlas en el chat",
+  ["Click: go and get it first"] = "Clic: ir a por ella antes",
+  ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
+    "Camino a %s: la flecha va a la entrada. %d misiones que coger de camino: pulsa una en la ventana.",
+  ["Way to %s: the arrow goes to the entrance."] = "Camino a %s: la flecha va a la entrada.",
+  ["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."] =
+    "Buscador de grupo: %s. Pulsa la barra bajo la ventana (o /tm mazmorra ir) para ir y ver sus misiones.",
+  ["No dungeon from the group finder: /tm dungeon go <number> from the list."] =
+    "El buscador de grupo no tiene mazmorra: /tm mazmorra ir <número> de la lista.",
+  ["First the way to a dungeon: /tm dungeon go."] = "Primero el camino a una mazmorra: /tm mazmorra ir.",
+  ["Quests to pick up for %s (/tm dungeon pick <number>):"] =
+    "Misiones que coger para %s (/tm mazmorra coger <número>):",
+  ["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."] =
+    "O /tm mazmorra ir <número>: solo el camino y sus misiones; la guía espera.",
+  ["The way to your group's dungeon (or to one of the list); the guide waits"] =
+    "El camino a la mazmorra de tu grupo (o a una de la lista); la guía espera",
+  ["On that way: a quest to pick up first (0: the entrance)"] =
+    "En ese camino: una misión que coger antes (0: la entrada)",
+  ["What the group finder exposes (for bug reports)"] = "Qué ofrece el buscador de grupo (para informar de fallos)",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "Tu misión marcada ya no está en el diario: vuelves al camino a %s.",
 }
 
 local L = setmetatable({}, {

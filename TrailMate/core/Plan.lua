@@ -279,6 +279,21 @@ function Plan.evaluate(plan, progress, facts)
     end
     statuses[i] = status
   end
+  -- The player chose a zone (progress.focus, a map): the plan's steps there
+  -- lead while any is pending, then the plan goes back to its own order. A
+  -- guide may have parts in several zones (TUGs' "36-39 Desolace" has 30
+  -- steps in Stranglethorn Vale: the user chose it at Grom'gol and was
+  -- still sent to Desolace). Travel hints and notes (soft) do not lead:
+  -- "Take the zeppelin from Grom'gol" is a way out of the zone.
+  local focus = progress.focus
+  if focus and current and plan.steps[current].mapID ~= focus then
+    for i, step in ipairs(plan.steps) do
+      if statuses[i] == "pending" and step.mapID == focus and not step.soft then
+        current = i
+        break
+      end
+    end
+  end
   -- The player picked another step to do first: it leads while it is pending.
   if progress.chosen then
     local picked

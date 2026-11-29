@@ -31,6 +31,10 @@ local lastWhy -- why there is no trail route now (for the self-test)
 local showLearned = false -- /tm trail show: the map shows every learned dot
 local followTrail -- defined with the update loop, used by /tm trail
 local wayThere -- defined with the travel planner: a far step's quickest way
+local updateGroup -- defined with the dungeons: the way to a group's dungeon
+local groupRows -- defined with the dungeons: what the window shows on that way
+local startGroupTrip -- defined with the dungeons: the player takes that way
+local updateAlerts -- defined with the reminders: the bars under the window
 
 local COLORS = {
   learn = "|cff40c040", skip = "|cffc04040", later = "|cffd0a020",
@@ -144,7 +148,7 @@ local function dungeonHere()
   for _, q in ipairs(quests) do
     q.objectives = Api.questObjectives(q.q)
   end
-  return { name = d and d.name or name or "?", quests = quests }
+  return { id = d and d.id, name = d and d.name or name or "?", quests = quests }
 end
 
 local function updateTarget(force)
@@ -154,6 +158,19 @@ local function updateTarget(force)
   if inDungeon then
     wayThere(nil) -- no far step now: nothing to mark at a flight master
     ns.ItemButton.set(nil)
+    return
+  end
+  -- On the way to a group's dungeon: far away, the quickest way (a flight
+  -- first), like a plan's step. The map marks follow the arrow.
+  if detour and detour.group and detour.target then
+    local way = wayThere(detour, detour.target)
+    if way then
+      ns.Arrow.setTarget(way.target, way.label or detour.label, way.item and L["Click the item to use it"])
+      ns.ItemButton.set(way.item)
+    else
+      ns.Arrow.setTarget(detour.target, detour.label)
+      ns.ItemButton.set(nil)
+    end
     return
   end
   if detour then
@@ -250,13 +267,16 @@ local function render()
     end
     return
   end
-  if detour and detour.zone then
+  if detour and detour.group and detour.view then
+    ns.UI.renderGroup(groupRows(), L)
+  elseif detour and detour.zone then
     ns.UI.renderTravel(travelLines, L)
   elseif detour and detour.marked then
     local step = plan and current and plan.steps[current]
     ns.UI.renderMarked(detour, step and step.text, ns.Guide.isGuide(plan), L)
   else
-    ns.UI.render(plan, current, statuses, L, markMethod)
+    local focus = progress and progress.focus
+    ns.UI.render(plan, current, statuses, L, markMethod, focus, focus and Api.mapName(focus))
   end
 end
 
@@ -269,7 +289,20 @@ local function updateMarked()
   local view = ns.Marked.view(detour.marked, Api.questTitle(detour.marked) or (entry and entry.title), log, L)
   if not view then
     detour, arrowStep = nil, false
-    say(L["Your marked quest is no longer in the log: back to the guide."])
+    -- Marked on the way to a group's dungeon: back to that way, as with the
+    -- window's button (else it stayed kept, unseen, until a loading screen).
+    local way
+    for _, d in ipairs(cdb.groupTrip and ns.DUNGEONS or {}) do
+      if d.id == cdb.groupTrip then
+        way = d
+      end
+    end
+    if way then
+      say(L["Your marked quest is no longer in the log: back to the way to %s."]:format(way.name))
+      startGroupTrip(way.id, true)
+    else
+      say(L["Your marked quest is no longer in the log: back to the guide."])
+    end
     return false
   end
   -- Who it is about, for the magnifier: looked up once per kind (the
@@ -295,6 +328,9 @@ local function refresh()
   end
   if detour and detour.marked then
     updateMarked()
+  end
+  if detour and detour.group then
+    updateGroup()
   end
   if not plan then
     render()
@@ -337,7 +373,9 @@ local function refresh()
   ns.Panel.refresh()
 end
 
-local function loadPlan(p, quiet)
+-- opts (optional): { focus = the zone the player chose, whose steps lead
+-- (nil: none) }, for a guide.
+local function loadPlan(p, quiet, opts)
   -- Who each step is about, for the magnifier, where the plan does not say
   -- (a route made from the quest log): from the table of every quest.
   ns.QuestInfo.fill(p and p.steps, ns.QUEST_INFO)
@@ -348,6 +386,9 @@ local function loadPlan(p, quiet)
   end
   plan = p
   progress = Plan.ensureProgress(p, cdb.progress)
+  if opts then
+    progress.focus = opts.focus
+  end
   cdb.plan, cdb.progress = p, progress
   current, arrowStep = nil, false
   if not quiet then
@@ -622,7 +663,9 @@ local function loadGuide(quiet, repick)
     needs = ns.GUIDE_QUESTS, done = function(id) return Api.turnedIn(id) == true end,
     inLog = function(id) return inLog[id] == true end })
   local same = plan and plan.id == p.id
-  loadPlan(p, true)
+  -- The zone the player chose leads in the guide, wherever its part there
+  -- is (the guide's own order once it is done).
+  loadPlan(p, true, { focus = focus })
   local left = {}
   for q in pairs(gone) do
     left[#left + 1] = Api.knownQuestTitle(q) or L["Quest %d"]:format(q)
@@ -711,10 +754,218 @@ local function yardsTo(p)
   return math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2)
 end
 
+-- The group finder ------------------------------------------------------------
+-- cdb.group: what the watch keeps ({ id, entered }) about the dungeon the
+-- player's group is listed for, or applied to. cdb.groupTrip: the dungeon the
+-- player chose to go to (the bar under the window, or /tm dungeon go). On
+-- that way, detour = { group = id, quest = the one chosen to pick up first,
+-- picking = that quest, view, target, label }: the guide waits, untouched.
+
+local function dungeonByID(id)
+  for _, d in ipairs(ns.DUNGEONS or {}) do
+    if d.id == id then
+      return d
+    end
+  end
+  return nil
+end
+
+local function groupView(d)
+  local log = facts().questLog
+  return ns.Dungeons.groupView(d, { who = who(), level = Api.level() or 1, done = handedIn,
+    inLog = function(id)
+      return log[id] ~= nil
+    end, distance = yardsTo })
+end
+
+-- Where the arrow goes on the way (the quest chosen, then the entrance).
+-- False when the way is over: inside the dungeon, its view takes over and
+-- the guide comes back after it.
+function updateGroup()
+  local d = dungeonByID(detour.group)
+  if d and inDungeon and inDungeon.id == d.id then
+    if cdb.group and cdb.group.id == d.id then
+      cdb.group.entered = true
+    end
+    d = nil
+  end
+  if not d then
+    detour, cdb.groupTrip, arrowStep = nil, nil, false
+    return false
+  end
+  local view = groupView(d)
+  local target, q = ns.Dungeons.groupTarget(view, detour.quest)
+  detour.quest, detour.picking = q and q.q or nil, q
+  detour.view, detour.target = view, target
+  detour.label = q and (L["Pick up: "] .. q.name) or L["Go to the entrance of %s"]:format(d.name)
+  return true
+end
+
+local placeNames = {}
+
+-- What the window shows on the way: the step, why, and the quests to pick
+-- up as rows to click (the one chosen is the step; "the entrance" goes back).
+local GROUP_ROWS = 3
+
+function groupRows()
+  local view, q = detour.view, detour.picking
+  local d = view.dungeon
+  -- Short, so it fits its one line: what is there and that a click does it
+  -- (where each quest is goes in its row).
+  local why
+  local n = #view.quests
+  if q then
+    why = L["From %s"]:format(q.npc or "?") .. " - " .. zoneName(placeNames, q.m)
+  elseif n == 1 then
+    why = L["1 quest on the way: click it to get it first"]
+  elseif n > 1 then
+    why = L["%d quests on the way: click one to get it first"]:format(n)
+  else
+    why = L["No quests to pick up. Enemies of level %d-%d."]:format(d.min, d.max)
+  end
+  local icons = ns.Theme.STEP_ICONS
+  local rows = {}
+  if q then
+    rows[#rows + 1] = { text = L["Straight to the entrance"], cmd = "dungeon pick 0", icon = icons["goto"] }
+  end
+  local others = {}
+  for _, e in ipairs(view.quests) do
+    if e ~= q then
+      others[#others + 1] = e
+    end
+  end
+  for i, e in ipairs(others) do
+    if #rows == GROUP_ROWS - 1 and #others - i > 0 then
+      rows[#rows + 1] = { text = L["+%d more: click to list them in chat"]:format(#others - i + 1),
+        cmd = "dungeon quests" }
+      break
+    end
+    local where = zoneName(placeNames, e.m)
+    rows[#rows + 1] = { text = L["Pick up: "] .. e.name .. " (" .. where .. ")", cmd = "dungeon pick " .. e.q,
+      icon = icons.accept,
+      tip = { title = e.name, line = L["From %s"]:format(e.npc or "?") .. " - " .. where,
+        hint = L["Click: go and get it first"] } }
+  end
+  local guide = ns.Guide.isGuide(plan)
+  return {
+    title = d.name,
+    counter = plan and (guide and L["Guide paused"] or L["Route paused"]) or L["Group finder"],
+    kind = q and "accept" or "goto",
+    text = detour.label,
+    why = why,
+    rows = rows,
+    back = plan and (guide and L["Back to the guide"] or L["Back to the route"]) or L["Close"],
+    -- The magnifier: who gives the quest chosen.
+    about = q and { type = "accept", creature = q.cid, who = q.npc, model = q.model } or nil,
+  }
+end
+
+-- The player takes the way to a group's dungeon (quiet: going on with it
+-- after a /reload or a marked quest).
+function startGroupTrip(id, quiet)
+  local d = dungeonByID(id)
+  if not d then
+    return
+  end
+  detour, cdb.groupTrip, cdb.trip = { group = d.id }, d.id, nil
+  arrowStep = false
+  if not updateGroup() then
+    refresh()
+    return
+  end
+  if not quiet then
+    local n = #detour.view.quests
+    local text = n > 0
+      and L["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."]
+      or L["Way to %s: the arrow goes to the entrance."]
+    say(text:format(d.name, n))
+  end
+  updateTarget(true)
+  render()
+  updateAlerts()
+end
+
+-- The dungeon offered on the bar under the window, or nil: found by the
+-- group finder, not entered yet, and not already on the way there.
+local function groupOffer()
+  local s = cdb and cdb.group
+  if not ns.Dungeons.offering(s) or (detour and detour.group == s.id) or (inDungeon and inDungeon.id == s.id) then
+    return nil
+  end
+  return dungeonByID(s.id)
+end
+
+-- Looks at the group finder: the dungeon of the player's listing, or of a
+-- group applied to, told once in the chat and offered on a bar.
+local function watchGroup()
+  if not cdb then
+    return
+  end
+  local found
+  for _, a in ipairs(Api.lfgActivities()) do
+    -- By the id table; by the name only for a dungeon activity (category 2)
+    -- the table does not know (the client may add some).
+    local info = Api.lfgActivityInfo(a.activityID)
+    local name = info and (info.categoryID == nil or info.categoryID == 2) and info.name or nil
+    local d = ns.Dungeons.forActivity(ns.DUNGEONS, a.activityID, name, ns.GROUP_FINDER)
+    if d and ns.Dungeons.open(d, who()) then
+      found = d
+      break
+    end
+  end
+  local state, isNew = ns.Dungeons.watch(cdb.group, { found = found, inGroup = Api.inGroup(),
+    inside = inDungeon and dungeonByID(inDungeon.id) })
+  cdb.group = state
+  if isNew and groupOffer() then
+    say(L["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."]
+      :format(found.name))
+  end
+  updateAlerts()
+end
+
+-- /tm dungeon go [n]: the way to the group's dungeon (or to dungeon n of the
+-- list); pick <n|quest id|0>: a quest to pick up first (0: the entrance);
+-- quests: all the quests to pick up on the way.
+local function groupCommand(word, arg, now)
+  if word == "go" or word == "ir" then
+    local n = tonumber(arg)
+    local d = (n and now[n]) or (not n and cdb.group and dungeonByID(cdb.group.id))
+    if d then
+      startGroupTrip(d.id)
+    else
+      say(L["No dungeon from the group finder: /tm dungeon go <number> from the list."])
+    end
+    return
+  end
+  if not (detour and detour.group and detour.view) then
+    say(L["First the way to a dungeon: /tm dungeon go."])
+    return
+  end
+  local quests = detour.view.quests
+  if word == "quests" or word == "misiones" then
+    say(L["Quests to pick up for %s (/tm dungeon pick <number>):"]:format(detour.view.dungeon.name))
+    for i, q in ipairs(quests) do
+      out(("  [%d] %s - %s, %s"):format(i, q.name, q.npc or "?", zoneName(placeNames, q.m)))
+    end
+    return
+  end
+  local n = tonumber(arg) or 0
+  detour.quest = (n >= 1 and n <= #quests and quests[n].q) or (n > #quests and n) or nil
+  updateGroup()
+  updateTarget(true)
+  render()
+end
+
 -- /tm dungeon: the dungeons for your level; with a number, plan that one.
 local function dungeonCommand(rest)
   local level = Api.level() or 1
   local now, nextOne = ns.Dungeons.forLevel(ns.DUNGEONS, who(), level)
+  local word, arg = (rest or ""):match("^(%S*)%s*(.-)$")
+  word = (word or ""):lower()
+  if word == "go" or word == "ir" or word == "pick" or word == "coger" or word == "quests" or word == "misiones" then
+    groupCommand(word, arg, now)
+    return
+  end
   local d = now[tonumber(rest or "") or 0]
   if d then
     local p = ns.Dungeons.toPlan(d, { who = who(), level = level, done = handedIn, L = L, distance = yardsTo })
@@ -734,6 +985,8 @@ local function dungeonCommand(rest)
         .. (#later > 0 and L[", %d later"]:format(#later) or "")
       out(L["  [%d] %s, enemies %d-%d: %d quests to pick up first%s"]:format(i, e.name, e.min, e.max, #ready, extra))
     end
+    -- Without the group finder: the same way there, by hand.
+    out(L["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."])
   end
   if nextOne then
     out(L["Next dungeon: %s from level %d."]:format(nextOne.name, nextOne.min - ns.Dungeons.BELOW))
@@ -979,12 +1232,27 @@ local function backToPlan()
   if detour.zone then
     cdb.trip = nil -- the player leaves the trip
   end
+  -- The player leaves the way to the dungeon: the bar offers it again
+  -- (the user's case: once back to the guide, it was gone).
+  local leftGroup = detour.group ~= nil
+  if leftGroup then
+    cdb.groupTrip = nil
+  end
   detour = nil
   arrowStep = false
   if marked then
     -- The game stops following the marked quest (the guide's own quest is
     -- followed again just below), so marking it again is a fresh click.
     Api.clearSuperTrack()
+  end
+  -- A quest marked, or a trainer found, on the way to a group's dungeon:
+  -- that way goes on (it is never left kept but unseen, to come back by
+  -- itself at the next loading screen).
+  if not leftGroup and cdb.groupTrip then
+    startGroupTrip(cdb.groupTrip, true)
+    return
+  end
+  if marked then
     -- Marked on the way to another zone: the trip goes on.
     local trip, here = cdb.trip, Api.position()
     if trip and here and here ~= trip.zone then
@@ -993,6 +1261,9 @@ local function backToPlan()
     end
   end
   refresh()
+  if leftGroup then
+    updateAlerts()
+  end
 end
 
 -- The player marked a quest (the game follows it now): the arrow goes there
@@ -1056,7 +1327,26 @@ local function strategyList()
   if type(level) ~= "number" then
     return {}, "", false
   end
-  local advice = ns.Strategy.advise(level, Api.faction(), playerPoint().mapID, lastCounts)
+  -- Quests in the log by zone, and the zones where the guide followed has
+  -- steps left: those are choices too (the user's case: at level 39 the
+  -- guide was 36-39 Desolace, and Desolace, nearly outgrown by the zone
+  -- table, came seventh and was not listed).
+  local counts = {}
+  for mapID, n in pairs(lastCounts or {}) do
+    counts[mapID] = n
+  end
+  if plan and ns.Guide.isGuide(plan) and statuses then
+    local left = {}
+    for i, s in ipairs(plan.steps) do
+      if s.mapID and statuses[i] == "pending" and not s.soft then
+        left[s.mapID] = (left[s.mapID] or 0) + 1
+      end
+    end
+    for mapID, n in pairs(left) do
+      counts[mapID] = (counts[mapID] or 0) + math.min(n, ns.Strategy.GUIDE_BONUS)
+    end
+  end
+  local advice = ns.Strategy.advise(level, Api.faction(), playerPoint().mapID, counts)
   lastZones = {}
   if advice.best then
     lastZones[1] = advice.best
@@ -1292,8 +1582,9 @@ function travelTo(mapID, name)
     flyTo = flightOf(trip),
   }
   -- Saved with the character, so a /reload or a new login on the way
-  -- resumes the trip instead of dropping it.
-  cdb.trip = { zone = mapID, name = name }
+  -- resumes the trip instead of dropping it. A way to a group's dungeon
+  -- gives way to it.
+  cdb.trip, cdb.groupTrip = { zone = mapID, name = name }, nil
   updateTarget(true)
   for _, line in ipairs(lines) do
     say(line)
@@ -1324,6 +1615,13 @@ local function chooseZone(rest)
   cdb.prefs.focusZone, cdb.guideName = z.mapID, nil
   local name = Api.mapName(z.mapID) or z.name
   say(L["Next zone: %s."]:format(name))
+  -- A trip to the zone chosen before ends here: the new choice replaces it
+  -- (the user's case: at Grom'gol, Badlands chosen, then Stranglethorn Vale,
+  -- and the window kept the trip to Badlands).
+  if detour and detour.zone then
+    detour, arrowStep = nil, false
+  end
+  cdb.trip = nil
   if Api.position() == z.mapID then
     -- Already here: start with the place's quests and the hearthstone.
     cdb.arrival, cdb.arrivalDone = z.mapID, {}
@@ -1397,12 +1695,22 @@ local ALERT_ICONS = {
   trainer = "Interface\\GossipFrame\\TrainerGossipIcon",
   talents = "Interface\\Icons\\Ability_Marksmanship",
   bags = "Interface\\GossipFrame\\VendorGossipIcon",
+  -- The group finder's icon is from a later expansion: a group buff of
+  -- classic when this client does not have it.
+  group = { "Interface\\Icons\\INV_Misc_GroupLooking", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude" },
 }
 local bagsFree -- free slots when the bags are (almost) full, else nil
 
 -- Reminders shown as bars under the step window until they are done.
 local function alerts()
   local list = {}
+  -- First: a group is waiting for the player at a dungeon.
+  local offer = groupOffer()
+  if offer then
+    local icon = ALERT_ICONS.group
+    list[#list + 1] = { kind = "group", icon = Api.iconExists(icon[1]) and icon[1] or icon[2], cmd = "dungeon go",
+      action = L["Take me"], text = L["Group: %s"]:format(offer.name) }
+  end
   local level = Api.level()
   if trainerDue(level) then
     list[#list + 1] = { kind = "trainer", icon = ALERT_ICONS.trainer, cmd = "find trainer", action = L["Take me"],
@@ -1427,7 +1735,7 @@ end
 local shownAlerts = {}
 
 -- Shows the reminders; a new one also flashes in the middle of the screen.
-local function updateAlerts()
+function updateAlerts()
   local list, now = alerts(), {}
   for _, a in ipairs(list) do
     now[a.kind] = true
@@ -1550,6 +1858,8 @@ local HELP = {
   { "/tm trail | rastro on|off|show|export|clear", "Learn the ways you walk and follow them (dots on the map)" },
   { "/tm guide | guia [number|next|auto|off]", "Quest guides: list, choose one, or plan from your quest log" },
   { "/tm dungeon | mazmorra [number]", "Dungeons by level: list, or plan one (quests first, then the entrance)" },
+  { "/tm dungeon go | ir [number]", "The way to your group's dungeon (or to one of the list); the guide waits" },
+  { "/tm dungeon pick | coger <n>", "On that way: a quest to pick up first (0: the entrance)" },
   { "/tm class | clase [number]", "Class quests you can pick up: list, or go for one" },
   { "/tm chat [question]", "Talk to your AI companion (needs trailmate-bridge on your PC)" },
   { "/tm talents | talentos", "Open your talents and say the next one" },
@@ -1560,6 +1870,7 @@ local HELP = {
   { "/tm options | opciones", "TrailMate's page in Esc > Options > AddOns" },
   { "/tm clear | borrar", "Remove the plan" },
   { "/tm diag", "What this client exposes (for bug reports)" },
+  { "/tm lfg", "What the group finder exposes (for bug reports)" },
   { "/tm test | selftest", "Run the self-test and write it to the log" },
 }
 
@@ -1856,6 +2167,38 @@ alias({ "diag" }, function()
   for _, line in ipairs(lines) do
     say(line)
   end
+end)
+-- /tm lfg: what the group finder exposes, for a bug report, like /tm diag
+-- (in English). The list of activities is long: saved, only counted in the
+-- chat. Each run is kept apart (listed, applied, in a group), up to five.
+alias({ "lfg" }, function()
+  local lines = Api.lfgProbe()
+  -- What TrailMate makes of it: the dungeon of each activity, and what the
+  -- watch keeps (to tell a client that says nothing from one TrailMate
+  -- misreads).
+  for _, a in ipairs(Api.lfgActivities()) do
+    local info = Api.lfgActivityInfo(a.activityID)
+    local d = ns.Dungeons.forActivity(ns.DUNGEONS, a.activityID, info and info.name, ns.GROUP_FINDER)
+    lines[#lines + 1] = ("activity %d (%s, category %s) -> %s"):format(a.activityID, a.source,
+      tostring(info and info.categoryID), d and d.name or "no dungeon")
+  end
+  local s = cdb and cdb.group
+  lines[#lines + 1] = ("watch %s entered %s offer %s way %s"):format(tostring(s and s.id), tostring(s and s.entered),
+    tostring(groupOffer() and groupOffer().name), tostring(detour and detour.group))
+  TrailMateDB.lfg = TrailMateDB.lfg or {}
+  table.insert(TrailMateDB.lfg, 1, lines)
+  while #TrailMateDB.lfg > 5 do
+    table.remove(TrailMateDB.lfg)
+  end
+  local activities = 0
+  for _, line in ipairs(lines) do
+    if line:find("^activity ") then
+      activities = activities + 1
+    else
+      say(line:sub(1, 240))
+    end
+  end
+  say(("group finder: %d activities saved (written to the file at /reload or logout)"):format(activities))
 end)
 
 local function version()
@@ -2406,6 +2749,14 @@ handlers.PLAYER_ENTERING_WORLD = function(isLogin, isReload)
         end
       end)
     end
+    -- The way to a group's dungeon goes on after a /reload; the group
+    -- finder is looked at again (in or out of a dungeon, a new group).
+    after(3, function()
+      if cdb.groupTrip and not detour then
+        guard("group trip", startGroupTrip, cdb.groupTrip, true)
+      end
+      guard("group finder", watchGroup)
+    end)
     -- Class quests that opened since last time, once the quest log and
     -- the handed-in quests have loaded.
     if isLogin or isReload or isLogin == nil then
@@ -2420,6 +2771,23 @@ end
 local function questChanged()
   questThrottle:mark()
 end
+
+-- The group finder and the group: looked at once things settle (a listing
+-- or an application fires several events in a row).
+local groupPending = false
+local function groupChanged()
+  if not cdb or groupPending then
+    return
+  end
+  groupPending = true
+  after(0.5, function()
+    groupPending = false
+    guard("group finder", watchGroup)
+  end)
+end
+handlers.LFG_LIST_ACTIVE_ENTRY_UPDATE = groupChanged
+handlers.LFG_LIST_APPLICATION_STATUS_UPDATED = groupChanged
+handlers.GROUP_ROSTER_UPDATE = groupChanged
 
 handlers.QUEST_LOG_UPDATE = function()
   if rebuildPending then
@@ -2686,9 +3054,10 @@ handlers.TAXIMAP_OPENED = function()
     after(0.1, function()
       guard("flight map", function()
         local button = Api.flightButton(goal)
-        ns.UI.markFlight(button, L)
-        -- Said too, so the player looks for it (and knows it was found).
-        if button then
+        local noticed = ns.UI.markFlight(button, L, goal)
+        -- Said in the chat when the game's notice cannot say it, so the
+        -- player looks for it (and knows it was found).
+        if button and not noticed then
           say(L["Flight map: fly to %s (marked in gold)."]:format(goal))
         end
       end)

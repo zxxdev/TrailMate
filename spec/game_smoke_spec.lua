@@ -20,6 +20,8 @@ local function fakeObject(name)
         return function() return fakeObject() end
       elseif key == "SetRotation" then
         return function(self, r) rawset(self, "rotation", r) end
+      elseif key == "SetTexture" then
+        return function(self, t) rawset(self, "texture", t) end
       elseif key == "SetTexCoord" then
         return function(self, ...) rawset(self, "texCoord", { ... }) end
       elseif key == "SetVertexColor" then
@@ -243,10 +245,12 @@ describe("addon smoke test", function()
     assert.matches("Después: Lugar desconocido %(1%)", output())
     -- Clicking a next step does it first; the other one stays in the plan.
     local row = window.rows[1]
-    assert.equals("- Entregar: Lobos", row.label.shown_text)
+    assert.equals("Entregar: Lobos", row.label.shown_text)
+    -- With the icon of its kind, so it reads as a step to click.
+    assert.equals("Interface\\GossipFrame\\ActiveQuestIcon", row.icon.texture)
     row.scripts.OnClick(row)
     assert.equals("Entregar: Lobos", window.step.shown_text)
-    assert.equals("- Hacer: Lobos", window.rows[1].label.shown_text)
+    assert.equals("Hacer: Lobos", window.rows[1].label.shown_text)
     window.rows[1].scripts.OnClick(window.rows[1])
     assert.equals("Hacer: Lobos", window.step.shown_text)
     _G.SlashCmdList.TRAILMATE("salta")
@@ -797,6 +801,18 @@ describe("addon smoke test", function()
     _G.SlashCmdList.TRAILMATE("plan")
     assert.equals("Hacer: Lobos", window.step.shown_text)
     assert.is_nil(_G.TrailMateCharDB.trip)
+    -- On a trip, choosing the zone the player is in ends the trip (the
+    -- user's case: at Grom'gol, Badlands chosen, then Stranglethorn Vale,
+    -- and the window kept showing the trip).
+    _G.SlashCmdList.TRAILMATE("estrategia") -- the numbered list, gone with the reload above
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    assert.equals("Viaje", window.counter.shown_text)
+    local bestMap = _G.C_Map.GetBestMapForUnit
+    _G.C_Map.GetBestMapForUnit = function() return 1434 end
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    _G.C_Map.GetBestMapForUnit = bestMap
+    assert.not_equals("Viaje", window.counter.shown_text)
+    assert.is_nil(_G.TrailMateCharDB.trip)
     rawset(_G, "C_TaxiMap", nil)
     rawset(_G, "CreateVector2D", nil)
   end)
@@ -868,20 +884,64 @@ describe("addon smoke test", function()
     rawset(_G, "TaxiButton2", gromgol)
     rawset(_G, "NumTaxiNodes", function() return 2 end)
     rawset(_G, "TaxiNodeName", function(i) return i == 1 and "Hammerfall" or "Grom'gol" end)
+    -- The game's tutorial notice, as Forever has it (HelpTip).
+    local tips = {}
+    rawset(_G, "HelpTip", {
+      ButtonStyle = { None = 0 }, Point = { BottomEdgeCenter = 7 }, Alignment = { Center = 1 },
+      Show = function(_, parent, info, region)
+        tips[#tips + 1] = { parent = parent, info = info, region = region }
+      end,
+      HideAllSystem = function(_, system)
+        for i = #tips, 1, -1 do
+          if tips[i].info.system == system then
+            table.remove(tips, i)
+          end
+        end
+      end,
+    })
     finally(function()
       rawset(_G, "TaxiButton2", nil)
       rawset(_G, "NumTaxiNodes", nil)
       rawset(_G, "TaxiNodeName", nil)
+      rawset(_G, "HelpTip", nil)
     end)
     fire("TAXIMAP_OPENED")
     local mark = named.TrailMateFlightMark
     assert.is_true(mark.visible)
-    -- Seen on the parchment: a ring and the purple pin over the point, and said.
+    -- Seen on the parchment: a ring and the purple pin over the point.
     assert.is_true(mark.top.visible)
-    assert.matches("Mapa de vuelos: vuela a Grom'gol", output())
+    -- And the game's own notice under the point, as for a quest objective
+    -- (the user's video): where to fly, its arrow up at the point, clear
+    -- of the ring (24 px below the centre with the fake's 24 px button),
+    -- never turning round up into the pin.
+    assert.equals(1, #tips)
+    assert.equals("Vuela a Grom'gol", tips[1].info.text)
+    assert.equals(gromgol, tips[1].region)
+    assert.equals(7, tips[1].info.targetPoint)
+    assert.equals(0, tips[1].info.buttonStyle)
+    assert.is_false(tips[1].info.autoEdgeFlipping)
+    -- Its own still arrow gives way to TrailMate's two chevrons, which
+    -- climb in turn between the box and the point (the user's video).
+    assert.is_true(tips[1].info.hideArrow)
+    -- The box's top 58 px under the point (a 24 px button; HelpTip adds 12).
+    assert.equals(-34, tips[1].info.offsetY)
+    local chevrons = named.TrailMateFlightChevrons
+    assert.is_true(chevrons.visible)
+    assert.equals("Interface\\AddOns\\TrailMate\\media\\Chevron", chevrons.tex[1].texture)
+    -- Each with its glow behind, lit with it (the user asked for livelier ones).
+    assert.equals("Interface\\AddOns\\TrailMate\\media\\ChevronGlow", chevrons.glows[2].texture)
+    -- The notice says it: the chat does not repeat it.
+    assert.is_nil(output():find("Mapa de vuelos: vuela a", 1, true))
     fire("TAXIMAP_CLOSED")
     assert.is_false(mark.visible)
     assert.is_false(mark.top.visible)
+    assert.equals(0, #tips) -- gone with the map
+    assert.is_false(chevrons.visible)
+    -- A client without the notice: the chat says it instead.
+    rawset(_G, "HelpTip", nil)
+    fire("TAXIMAP_OPENED")
+    assert.matches("Mapa de vuelos: vuela a Grom'gol", output())
+    fire("TAXIMAP_CLOSED")
     -- Without that flight (Grom'gol grey on the flight map: not learned, or
     -- not connected), never to the flight master: straight to the step.
     _G.C_TaxiMap.GetAllTaxiNodes = function()
@@ -1114,9 +1174,9 @@ describe("addon smoke test", function()
     local window = named.TrailMateFrame
     assert.equals("Coger: Hunt for Yenniku", window.step.shown_text)
     assert.equals("Grom'gol Base Camp", window.why.shown_text)
-    assert.equals("- Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
+    assert.equals("Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
     -- A name the game has not loaded yet still gives a step.
-    assert.equals("- Coger: Misión 638", window.rows[2].label.shown_text)
+    assert.equals("Coger: Misión 638", window.rows[2].label.shown_text)
   end)
 
   it("follows the Stranglethorn guide from Grom'gol, with the arrow on each quest giver (the user's case)", function()
@@ -1136,12 +1196,85 @@ describe("addon smoke test", function()
     -- "Take the zeppelin" and "get the flight path" are behind: already here.
     assert.equals("Coger: Hunt for Yenniku", window.step.shown_text)
     assert.equals("Te la da Nimboya", window.why.shown_text)
-    assert.equals("- Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
+    assert.equals("Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
     -- The guide list, and back to the quest log plan.
     _G.SlashCmdList.TRAILMATE("guia")
     assert.matches("%[%d+%] 33%-34 Stranglethorn Vale  |cffffd100<%- ahora", output())
     _G.SlashCmdList.TRAILMATE("guia off")
     assert.is_nil(window.step.shown_text:find("Yenniku", 1, true))
+  end)
+
+  it("choosing Stranglethorn Vale at Grom'gol leads with the guide's part there (the user's case)", function()
+    -- Level 37: the guide is "36-39 Desolace", which starts in Desolace and
+    -- has 30 steps in Stranglethorn Vale too.
+    rawset(_G, "UnitLevel", function() return 37 end)
+    rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+    -- Like the user's hunter: the Stranglethorn guides before it are done.
+    local data, handedIn = {}, {}
+    assert(loadfile("TrailMate/data/Guides.lua"))("TrailMate", data)
+    for _, g in ipairs(data.GUIDES) do
+      if g.faction == "Horde" and g.name:find("Stranglethorn Vale", 1, true) then
+        for _, s in ipairs(g.steps) do
+          if s.t == "turnin" then
+            handedIn[s.q] = true
+          end
+        end
+      end
+    end
+    local flagged = _G.C_QuestLog.IsQuestFlaggedCompleted
+    _G.C_QuestLog.IsQuestFlaggedCompleted = function(id) return handedIn[id] == true end
+    finally(function()
+      rawset(_G, "UnitLevel", function() return 8 end)
+      _G.C_QuestLog.IsQuestFlaggedCompleted = flagged
+    end)
+    _G.C_Map.GetBestMapForUnit = function() return 1434 end
+    _G.C_Map.GetPlayerMapPosition = function()
+      return { GetXY = function() return 0.326, 0.29 end }
+    end
+    _G.SlashCmdList.TRAILMATE("diario")
+    local window = named.TrailMateFrame
+    local function stepMap()
+      for _, s in ipairs(_G.TrailMateCharDB.plan.steps) do
+        if s.text == window.step.shown_text then
+          return s.mapID
+        end
+      end
+    end
+    _G.SlashCmdList.TRAILMATE("estrategia")
+    local index = output():match("%[(%d+)%] Stranglethorn Vale")
+    -- Desolace, where the guide has steps left, is listed to choose too
+    -- (the user's case: nearly outgrown by the zone table, it came seventh
+    -- and only "automatic" led there).
+    assert.matches("%[%d+%] Desolace", output())
+    local mapInfo = _G.C_Map.GetMapInfo
+    _G.C_Map.GetMapInfo = function(id) return id == 1434 and { name = "Stranglethorn Vale" } or nil end
+    finally(function()
+      _G.C_Map.GetMapInfo = mapInfo
+    end)
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    -- The title names the zone and the count is of the guide's steps there
+    -- (the user asked: "36-39 Desolace" and "26 of 90" did not look like it).
+    assert.equals("Guía: Stranglethorn Vale", window.title.shown_text)
+    assert.matches("^%d+ de 30 hechos$", window.counter.shown_text)
+    -- A quest step in Stranglethorn Vale, not Desolace nor the zeppelin.
+    assert.equals(1434, stepMap())
+    assert.is_nil(window.step.shown_text:find("zeppelin", 1, true))
+    -- The next steps under it are there too, not Desolace's (the user's
+    -- second look: the rows still showed Bone Collector).
+    for _, r in ipairs(window.rows) do
+      if r.visible then
+        local map
+        for i, s in ipairs(_G.TrailMateCharDB.plan.steps) do
+          if i == r.index then
+            map = s.mapID
+          end
+        end
+        assert.equals(1434, map, r.label.shown_text)
+      end
+    end
+    -- Back to automatic: the guide's own order again.
+    _G.SlashCmdList.TRAILMATE("zona auto")
+    assert.is_nil(_G.TrailMateCharDB.progress.focus)
   end)
 
   it("skips a pick-up the quest giver does not offer (Trollbane at Grom'gol, the user's case)", function()
@@ -1301,6 +1434,174 @@ describe("addon smoke test", function()
     -- The guide on login does not replace a dungeon plan.
     fire("PLAYER_ENTERING_WORLD")
     assert.equals("dungeon-721", _G.TrailMateCharDB.plan.id)
+  end)
+
+  -- The rows of the step window that are shown, as texts.
+  local function shownRows(window)
+    local out = {}
+    for _, r in ipairs(window.rows) do
+      if r.visible then
+        out[#out + 1] = r.label.shown_text
+      end
+    end
+    return out
+  end
+
+  it("offers the way to the group finder's dungeon, with its quests to click, and the guide waits (the user's case)",
+    function()
+      rawset(_G, "UnitLevel", function() return 37 end)
+      rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+      local listed = true
+      rawset(_G, "C_LFGList", {
+        HasActiveEntryInfo = function() return listed end,
+        -- Razorfen Downs as the game gives it (/tm lfg): found by its id.
+        GetActiveEntryInfo = function() return { activityIDs = { 806 }, name = "my group" } end,
+        GetActivityInfoTable = function(id)
+          return id == 806 and { fullName = "Razorfen Downs", categoryID = 2, mapID = 129 } or nil
+        end,
+        GetApplications = function() return {} end,
+      })
+      local bestMap, instanceInfo = _G.C_Map.GetBestMapForUnit, rawget(_G, "GetInstanceInfo")
+      finally(function()
+        rawset(_G, "UnitLevel", function() return 8 end)
+        rawset(_G, "C_LFGList", nil)
+        rawset(_G, "IsInInstance", nil)
+        rawset(_G, "GetInstanceInfo", instanceInfo)
+        _G.C_Map.GetBestMapForUnit = bestMap
+        for i = #quests, 3, -1 do
+          table.remove(quests, i)
+        end
+      end)
+      _G.SlashCmdList.TRAILMATE("diario")
+      local window = named.TrailMateFrame
+      local before = window.step.shown_text -- the route's step, whatever it is
+      -- Listed for Razorfen Downs: said once, and a bar under the window.
+      fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+      fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+      local _, told = output():gsub("Buscador de grupo: Razorfen Downs", "")
+      assert.equals(1, told)
+      local chip = window.chips[1]
+      assert.equals("Grupo: Razorfen Downs", chip.label.shown_text)
+      assert.equals("dungeon go", chip.cmd)
+      -- /tm lfg says what TrailMate makes of it, and keeps it for a report.
+      _G.SlashCmdList.TRAILMATE("lfg")
+      local kept = table.concat(_G.TrailMateDB.lfg[1], "\n")
+      assert.matches("activity 806 %(listed, category 2%) %-> Razorfen Downs", kept)
+      assert.matches("watch 722 entered nil offer Razorfen Downs way nil", kept)
+      assert.is_nil(kept:find("my group", 1, true)) -- the listing's own name is the player's: never kept
+      -- The guide is untouched until the player clicks the bar.
+      assert.equals(before, window.step.shown_text)
+      chip.scripts.OnClick(chip)
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+      assert.matches("en pausa$", window.counter.shown_text) -- the guide or the route waits
+      assert.equals("Ve a la entrada de Razorfen Downs", named.TrailMateArrow.label.shown_text)
+      -- One short line (it has to fit): how many, and that a click does it.
+      assert.equals("3 misiones de camino: pulsa una para ir antes", window.why.shown_text)
+      assert.is_false(chip.visible) -- on the way: no more offer
+      assert.is_true(window.back.visible)
+      assert.is_false(window.done.visible)
+      -- Its quests to pick up, as rows to click (Horde only), in order.
+      local names = {}
+      for i, text in ipairs(shownRows(window)) do
+        names[i] = text:match("^Coger: (.-) %(")
+      end
+      assert.same({ "A Host of Evil", "The Coldbringer's Eye", "Bring the End" }, names)
+      -- Bring the End clicked: the arrow goes to Andrew Brownell first.
+      local row = window.rows[3]
+      assert.equals("dungeon pick 3341", row.cmd)
+      assert.equals("Interface\\GossipFrame\\AvailableQuestIcon", row.icon.texture)
+      assert.same({ "Bring the End", "Clic: ir a por ella antes" }, { row.tip.title, row.tip.hint })
+      assert.matches("^Te la da Andrew Brownell %- ", row.tip.line)
+      row.scripts.OnClick(row)
+      assert.equals("Coger: Bring the End", window.step.shown_text)
+      assert.matches("^Te la da Andrew Brownell", window.why.shown_text)
+      assert.equals("Coger: Bring the End", named.TrailMateArrow.label.shown_text)
+      assert.equals("Directo a la entrada", window.rows[1].label.shown_text)
+      -- Picked up: back to the entrance, and it leaves the list.
+      quests[3] = { questID = 3341, title = "Bring the End", isHeader = false }
+      fire("QUEST_LOG_UPDATE")
+      tick()
+      assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+      assert.equals(2, #shownRows(window))
+      -- Back to the guide: the bar offers the way again at once (the
+      -- user's case: it was gone), and takes it again.
+      window.back.scripts.OnClick(window.back)
+      assert.is_true(chip.visible)
+      assert.equals("dungeon go", chip.cmd)
+      chip.scripts.OnClick(chip)
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      -- A quest marked on the way: back from it, the way goes on, not the
+      -- guide; and when the marked quest leaves the log, too (the review's
+      -- case: the way stayed kept, unseen, and came back at a loading screen).
+      _G.C_SuperTrack.GetSuperTrackedQuestID = function() return superTracked end
+      superTracked = 11
+      fire("SUPER_TRACKING_CHANGED")
+      assert.equals("Tu misión marcada", window.title.shown_text)
+      window.back.scripts.OnClick(window.back)
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      assert.equals(722, _G.TrailMateCharDB.groupTrip)
+      superTracked = 11
+      fire("SUPER_TRACKING_CHANGED")
+      assert.equals("Tu misión marcada", window.title.shown_text)
+      local jabalies = table.remove(quests, 2)
+      fire("QUEST_LOG_UPDATE")
+      tick()
+      table.insert(quests, 2, jabalies)
+      assert.matches("vuelves al camino a Razorfen Downs", output())
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      -- A /reload on the way: the way goes on.
+      fire("PLAYER_ENTERING_WORLD", false, true)
+      tick()
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      -- Inside the dungeon: its own view; the way and the offer are over.
+      rawset(_G, "IsInInstance", function() return true, "party" end)
+      rawset(_G, "GetInstanceInfo", function() return "Razorfen Downs" end)
+      _G.C_Map.GetBestMapForUnit = function() return 300 end
+      fire("PLAYER_ENTERING_WORLD", false, false)
+      tick()
+      assert.is_nil(_G.TrailMateCharDB.groupTrip)
+      assert.is_true(_G.TrailMateCharDB.group.entered)
+      -- Back outside with the same group: no offer again; the route is back.
+      rawset(_G, "IsInInstance", nil)
+      _G.C_Map.GetBestMapForUnit = bestMap
+      fire("PLAYER_ENTERING_WORLD", false, false)
+      tick()
+      assert.is_false(window.chips[1].visible == true and window.chips[1].cmd == "dungeon go")
+      assert.not_equals("Razorfen Downs", window.title.shown_text)
+      assert.is_false(window.back.visible)
+      -- No listing and no group: forgotten.
+      listed = false
+      fire("GROUP_ROSTER_UPDATE")
+      assert.is_nil(_G.TrailMateCharDB.group)
+    end)
+
+  it("goes to a dungeon of the list by hand, and the button goes back to the route", function()
+    rawset(_G, "UnitLevel", function() return 34 end)
+    rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+    finally(function()
+      rawset(_G, "UnitLevel", function() return 8 end)
+    end)
+    _G.SlashCmdList.TRAILMATE("diario")
+    local window = named.TrailMateFrame
+    local before = window.step.shown_text -- the route's step, whatever it is
+    _G.SlashCmdList.TRAILMATE("mazmorras")
+    assert.matches("O /tm mazmorra ir <número>", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra ir 4")
+    assert.equals("Razorfen Downs", window.title.shown_text)
+    assert.matches("Camino a Razorfen Downs: la flecha va a la entrada%. 2 misiones", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra misiones")
+    assert.matches("%[2%] The Coldbringer's Eye %- Sutara Plainstalker", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 2")
+    assert.equals("Coger: The Coldbringer's Eye", window.step.shown_text)
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 0")
+    assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+    window.back.scripts.OnClick(window.back)
+    assert.equals(before, window.step.shown_text)
+    assert.is_nil(_G.TrailMateCharDB.groupTrip)
+    -- Not on a way: pick says how to start one.
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 1")
+    assert.matches("Primero el camino a una mazmorra", output())
   end)
 
   it("tells an orc hunter about the pet quest at level 10, once, and takes them there", function()

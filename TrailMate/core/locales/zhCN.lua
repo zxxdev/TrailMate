@@ -389,4 +389,32 @@ ns.LOCALES.zhCN = {
   ["This client shows no talent trees."] = "此客户端不显示天赋树。",
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "基于经典天赋树的指南，未在 Forever 中核实：在你的天赋树中找到 %d / %d 个名称。",
+  -- The group finder's dungeon, and the flight map's notice.
+  ["Close"] = "关闭",
+  ["Fly to %s"] = "飞往 %s",
+  ["Group: %s"] = "队伍：%s",
+  ["Group finder"] = "队伍查找器",
+  ["1 quest on the way: click it to get it first"] = "路上有 1 个任务：点击先去接",
+  ["%d quests on the way: click one to get it first"] = "路上有 %d 个任务：点击一个先去接",
+  ["No quests to pick up. Enemies of level %d-%d."] = "没有可接的任务。敌人等级 %d-%d。",
+  ["Straight to the entrance"] = "直接去入口",
+  ["+%d more: click to list them in chat"] = "还有 %d 个：点击在聊天中列出",
+  ["Click: go and get it first"] = "点击：先去接这个任务",
+  ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
+    "前往 %s：箭头指向入口。路上可接 %d 个任务：在窗口中点击一个。",
+  ["Way to %s: the arrow goes to the entrance."] = "前往 %s：箭头指向入口。",
+  ["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."] =
+    "队伍查找器：%s。点击窗口下方的横条（或 /tm dungeon go）查看路线和任务。",
+  ["No dungeon from the group finder: /tm dungeon go <number> from the list."] =
+    "队伍查找器中没有地下城：从列表中使用 /tm dungeon go <编号>。",
+  ["First the way to a dungeon: /tm dungeon go."] = "先选择前往地下城的路线：/tm dungeon go。",
+  ["Quests to pick up for %s (/tm dungeon pick <number>):"] = "%s 可接的任务（/tm dungeon pick <编号>）：",
+  ["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."] =
+    "或 /tm dungeon go <编号>：只显示路线和任务，指南暂停等待。",
+  ["The way to your group's dungeon (or to one of the list); the guide waits"] =
+    "前往你队伍的地下城（或列表中的一个）的路线；指南暂停等待",
+  ["On that way: a quest to pick up first (0: the entrance)"] = "在这条路上：先接一个任务（0：入口）",
+  ["What the group finder exposes (for bug reports)"] = "队伍查找器提供的信息（用于报告问题）",
+  ["Your marked quest is no longer in the log: back to the way to %s."] =
+    "你标记的任务已不在日志中：回到前往 %s 的路线。",
 }

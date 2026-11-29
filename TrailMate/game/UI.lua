@@ -24,11 +24,38 @@ end
 
 local NEXT_ROWS = 3
 
--- lines: texts; indices: the plan step of each (nil: not clickable).
-local function setNext(f, lines, indices)
+-- An icon of Interface\Icons (or a file id, as talents give) brings its own
+-- border: cut off, as the game's buttons do. Gossip icons have none.
+local function setIcon(tex, icon)
+  tex:SetTexture(icon)
+  local cut = type(icon) == "number" or (type(icon) == "string" and icon:lower():find("^interface\\icons\\") ~= nil)
+  if cut then
+    tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  else
+    tex:SetTexCoord(0, 1, 0, 1)
+  end
+end
+
+-- lines: texts; indices: the plan step of each (nil: not clickable). opts
+-- (all optional): cmds, a command each row runs instead; icons, a 12 px icon
+-- before each (the kind of step: these rows are steps to click); tips, a
+-- tooltip each ({ title, line, hint }). With icons, every row leaves room
+-- for one, so the texts line up.
+local function setNext(f, lines, indices, opts)
+  opts = opts or {}
   for i, b in ipairs(f.rows) do
     b.label:SetText(lines[i] or "")
     b.index = indices and indices[i] or nil
+    b.cmd = opts.cmds and opts.cmds[i] or false -- false, not nil: a field that is there
+    b.tip = opts.tips and opts.tips[i] or false
+    local icon = opts.icons and opts.icons[i]
+    if icon then
+      setIcon(b.icon, icon)
+    end
+    b.icon:SetShown(icon and true or false)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", opts.icons and 18 or 2, 0)
+    b.label:SetWidth(opts.icons and (WIDTH - 48) or (WIDTH - 32))
     b:SetShown(lines[i] ~= nil)
   end
 end
@@ -71,6 +98,7 @@ local function chip(f, i)
   b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
   b.label:SetWidth(WIDTH - 130)
   b.label:SetJustifyH("LEFT")
+  b.label:SetMaxLines(1) -- a long text never breaks out of the 28 px bar
   b.go = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.go:SetPoint("RIGHT", -10, 0)
   b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
@@ -564,10 +592,38 @@ function UI.create(saved)
     b.label:SetJustifyH("LEFT")
     b.label:SetMaxLines(1)
     b.label:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+    -- The kind of step, so the row reads as a step to click.
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(12, 12)
+    b.icon:SetPoint("LEFT", 2, 0)
+    b.icon:Hide()
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     b:SetScript("OnClick", function(self)
-      if self.index then
+      if self.cmd then
+        run(self.cmd)
+      elseif self.index then
         run("pick " .. self.index)
+      end
+    end)
+    -- What the row is about and what a click does, the game's way.
+    b:SetScript("OnEnter", function(self)
+      local tip = self.tip
+      if not (tip and GameTooltip) then
+        return
+      end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(tip.title, 1, 0.82, 0)
+      if tip.line then
+        GameTooltip:AddLine(tip.line, ns.Theme.rgb(ns.Theme.COLORS.muted))
+      end
+      if tip.hint then
+        GameTooltip:AddLine(tip.hint, 0.1, 1, 0.1)
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+      if self.tip and GameTooltip then
+        GameTooltip:Hide()
       end
     end)
     f.rows[i] = b
@@ -681,7 +737,7 @@ function UI.setAlerts(list)
   for i, b in ipairs(UI.frame.chips) do
     local a = list[i]
     if a then
-      b.icon:SetTexture(a.icon)
+      setIcon(b.icon, a.icon)
       b.label:SetText(a.text)
       b.go:SetText(a.action and ("|cffffd100" .. a.action .. " >|r") or "")
       b.cmd = a.cmd
@@ -1086,8 +1142,45 @@ function UI.renderMarked(marked, waiting, guide, L)
   f.back:Show()
 end
 
---- Draws the plan state. Any argument may be nil.
-function UI.render(plan, current, statuses, L, arrowMethod)
+--- On the way to a group's dungeon: { title, counter, kind, text, why, rows
+--- = { { text, cmd } }, back, about }. The quests to pick up on the way are
+--- rows to click; the guide's Done / Skip give way to the way back.
+function UI.renderGroup(g, L)
+  local f = UI.frame
+  if not f then
+    return
+  end
+  endDungeon(f)
+  -- Its magnifier: who gives the quest chosen (nothing for the entrance).
+  f.current, f.L = g.about, L
+  setLens(f)
+  if g.about and (UI.previewPinned() or (UI.preview and UI.preview:IsShown())) then
+    showPreview(f)
+  elseif not g.about then
+    noPreview(f)
+  end
+  f.title:SetText(g.title or "")
+  f.counter:SetText(g.counter or "")
+  f.counter:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+  setStepLook(f, g.kind or "goto")
+  f.step:SetText(g.text or "")
+  f.why:SetText(g.why or "")
+  f.why:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+  local lines, opts = {}, { cmds = {}, icons = {}, tips = {} }
+  for i, r in ipairs(g.rows or {}) do
+    lines[i], opts.cmds[i], opts.icons[i], opts.tips[i] = r.text, r.cmd, r.icon or false, r.tip or false
+  end
+  setNext(f, lines, nil, opts)
+  f.arrow:SetText("")
+  setButtons(f, L, false)
+  f.back:SetText(g.back or L["Back to the guide"])
+  f.back:Show()
+end
+
+--- Draws the plan state. Any argument may be nil. focus: the zone the
+--- player chose (a map), whose steps come first in the rows; focusName:
+--- its name, for the title while its steps lead.
+function UI.render(plan, current, statuses, L, arrowMethod, focus, focusName)
   local f = UI.frame
   if not f then
     return
@@ -1122,30 +1215,50 @@ function UI.render(plan, current, statuses, L, arrowMethod)
   if UI.previewPinned() or (UI.preview and UI.preview:IsShown()) then
     showPreview(f)
   end
+  -- In the part of the chosen zone: the title names the zone, and the
+  -- count is of the steps there (the user asked: "36-39 Desolace" and
+  -- "26 of 90" while doing Stranglethorn Vale did not look like it).
+  local inFocus = focus and focusName and step.mapID == focus
+  if inFocus then
+    f.title:SetText(ns.Guide.isGuide(plan) and L["Guide: %s"]:format(focusName) or L["Route: %s"]:format(focusName))
+  end
   -- How far along: steps done or skipped, not the place of the current one
   -- (a step chosen from the list would make that look further than it is).
-  local passed = 0
+  local passed, total = 0, 0
   for i = 1, #plan.steps do
-    if statuses and (statuses[i] == "done" or statuses[i] == "skipped") then
-      passed = passed + 1
-    end
-  end
-  f.counter:SetText(L["%d of %d done"]:format(passed, #plan.steps))
-  setStepLook(f, step.type)
-  f.step:SetText(step.text)
-  f.why:SetText(step.why or "")
-  -- The other pending steps, in plan order (a chosen step may lead).
-  local upcoming, indices = {}, {}
-  for i = 1, #plan.steps do
-    if i ~= current and statuses[i] == "pending" then
-      upcoming[#upcoming + 1] = "- " .. plan.steps[i].text
-      indices[#indices + 1] = i
-      if #upcoming == NEXT_ROWS then
-        break
+    if not inFocus or plan.steps[i].mapID == focus then
+      total = total + 1
+      if statuses and (statuses[i] == "done" or statuses[i] == "skipped") then
+        passed = passed + 1
       end
     end
   end
-  setNext(f, upcoming, indices)
+  f.counter:SetText(L["%d of %d done"]:format(passed, total))
+  setStepLook(f, step.type)
+  f.step:SetText(step.text)
+  f.why:SetText(step.why or "")
+  -- The other pending steps, in plan order (a chosen step may lead); with a
+  -- zone chosen (focus, a map), its steps first, as the plan does them (the
+  -- user's case: in Stranglethorn Vale, the rows still showed Desolace).
+  -- Each with the icon of its kind, as the current step: rows to click.
+  local upcoming, indices, icons = {}, {}, {}
+  local function add(i)
+    upcoming[#upcoming + 1] = plan.steps[i].text
+    indices[#indices + 1] = i
+    icons[#icons + 1] = ns.Theme.STEP_ICONS[plan.steps[i].type] or ns.Theme.STEP_ICONS.note
+  end
+  local taken = {}
+  for pass = 1, 2 do
+    for i = 1, #plan.steps do
+      local s = plan.steps[i]
+      local fits = pass == 2 or (focus and s.mapID == focus and not s.soft)
+      if #upcoming < NEXT_ROWS and fits and not taken[i] and i ~= current and statuses[i] == "pending" then
+        taken[i] = true
+        add(i)
+      end
+    end
+  end
+  setNext(f, upcoming, indices, { icons = icons })
   f.arrow:SetText(L["Map mark: %s"]:format(arrowMethod or L["none"]))
   setButtons(f, L, true)
 end
@@ -1253,12 +1366,208 @@ local function play(m, on)
   end
 end
 
---- Marks a flight map's point (its button or pin), or nothing (nil).
-function UI.markFlight(button, L)
+-- The game's own tutorial notice (HelpTip: a dark box with a glowing gold
+-- edge and an arrow) under the point, saying where to fly, the way the game
+-- points out a quest objective (the user's video). Only where the client
+-- has it (Forever 1.60.1 does: /tm diag); else the ring and the pin alone.
+local HELP_SYSTEM = "TrailMate"
+
+-- The notice's box: its top about 58 px under the point's centre, room for
+-- the ring (radius 20) and the two chevrons, about 6 px clear of the lower.
+-- HelpTip keeps room for its arrow even when hidden (about 12 px, measured
+-- in the user's video of Forever's flight map), so the offset asks 12 less.
+UI.FLIGHT_BOX = 46
+
+local hideChevrons -- below, with the chevrons
+
+local function hideFlightHelp()
+  local H, shown = rawget(_G, "HelpTip"), UI.flightHelp
+  UI.flightHelp = nil
+  hideChevrons()
+  if not (H and shown) then
+    return
+  end
+  if H.HideAllSystem then
+    pcall(H.HideAllSystem, H, HELP_SYSTEM)
+  elseif H.Hide then
+    pcall(H.Hide, H, shown.parent, shown.text)
+  end
+end
+
+-- How the notice lines up with the point: a point in the left third of
+-- its map gets a box that grows to the right (and the other way round), so
+-- the box stays on the screen (the flight map sits at its left edge).
+local function flightHelpAlignment(H, button)
+  local A = H.Alignment
+  local parent = button.GetParent and button:GetParent()
+  local x = button.GetCenter and button:GetCenter()
+  local left = parent and parent.GetLeft and parent:GetLeft()
+  local width = parent and parent.GetWidth and parent:GetWidth()
+  if not (A and type(x) == "number" and type(left) == "number" and type(width) == "number" and width > 0) then
+    return A and A.Center
+  end
+  local at = (x - left) / width
+  return (at < 1 / 3 and A.Left) or (at > 2 / 3 and A.Right) or A.Center
+end
+
+-- Two chevrons between the notice and the point, pointing up at it, that
+-- light up in turn, bottom first, stay lit a moment and dim in the same
+-- order: a wave towards the point. The game's tutorial pointer does that
+-- for a quest objective (the user's video), but Forever's client does not
+-- have it, so the chevron is TrailMate's (tools/make_chevron.lua). Only
+-- their light changes: the game moves things in whole-pixel steps, which
+-- stutter (seen with the flight mark).
+local CHEVRON = "Interface\\AddOns\\TrailMate\\media\\Chevron"
+local CHEVRON_GLOW = "Interface\\AddOns\\TrailMate\\media\\ChevronGlow"
+local CHEV_SIZE, CHEV_GAP, CHEV_TOP = 22, 14, 30 -- the upper one's centre: 30 px under the point's
+-- Their light while waiting for their turn: still clearly there on the
+-- parchment (the user asked for livelier ones; 0.35 nearly vanished on
+-- Kalimdor's yellow). The glow behind is off then.
+local CHEV_DIM = 0.6
+-- One loop of 0.95 s, the same for both so they never drift apart: when
+-- each lights up (0.25 s) and dims (0.35 s), in seconds from the start.
+local CHEV_STEPS = {
+  { on = 0, off = 0.45, tail = 0.15 }, -- the lower one
+  { on = 0.15, off = 0.60, tail = 0 }, -- the upper one
+}
+local CHEV_ON, CHEV_OFF = 0.25, 0.35
+
+-- The loop of one picture: from dim to lit and back, at its step's times.
+local function chevronLoop(tex, step, dim)
+  local group = tex.CreateAnimationGroup and tex:CreateAnimationGroup()
+  if not group then
+    return nil
+  end
+  local on = group:CreateAnimation("Alpha")
+  on:SetFromAlpha(dim)
+  on:SetToAlpha(1)
+  on:SetDuration(CHEV_ON)
+  local off = group:CreateAnimation("Alpha")
+  off:SetFromAlpha(1)
+  off:SetToAlpha(dim)
+  off:SetDuration(CHEV_OFF)
+  if on.SetStartDelay then
+    on:SetStartDelay(step.on)
+    off:SetStartDelay(step.off)
+  end
+  if off.SetEndDelay then
+    off:SetEndDelay(step.tail)
+  end
+  if on.SetSmoothing then
+    on:SetSmoothing("OUT")
+    off:SetSmoothing("IN")
+  end
+  group:SetLooping("REPEAT")
+  return group
+end
+
+local function chevronFrame()
+  if UI.chevrons then
+    return UI.chevrons
+  end
+  local c = CreateFrame("Frame", "TrailMateFlightChevrons", UIParent)
+  c:SetSize(CHEV_SIZE, CHEV_SIZE + CHEV_GAP)
+  if c.EnableMouse then
+    c:EnableMouse(false) -- the points under it keep their clicks
+  end
+  c.anims, c.tex, c.glows = {}, {}, {}
+  for i = 1, 2 do
+    local y = -CHEV_SIZE / 2 - (2 - i) * CHEV_GAP -- 1: the lower one
+    -- Behind it, its glow: the same shape, twice as wide, lit with it.
+    local g = c:CreateTexture(nil, "ARTWORK")
+    g:SetSize(CHEV_SIZE * 2, CHEV_SIZE * 2)
+    g:SetPoint("CENTER", c, "TOP", 0, y)
+    g:SetTexture(CHEVRON_GLOW)
+    -- Added to what is under it: a light, not more gold on gold.
+    g:SetBlendMode("ADD")
+    g:SetAlpha(0)
+    c.glows[i] = g
+    local t = c:CreateTexture(nil, "OVERLAY")
+    t:SetSize(CHEV_SIZE, CHEV_SIZE)
+    t:SetPoint("CENTER", c, "TOP", 0, y)
+    t:SetTexture(CHEVRON)
+    t:SetAlpha(CHEV_DIM) -- dim while it waits, never a flash
+    c.tex[i] = t
+    for _, loop in ipairs({ chevronLoop(t, CHEV_STEPS[i], CHEV_DIM), chevronLoop(g, CHEV_STEPS[i], 0) }) do
+      c.anims[#c.anims + 1] = loop
+    end
+  end
+  c:Hide()
+  UI.chevrons = c
+  return c
+end
+
+function hideChevrons()
+  local c = UI.chevrons
+  if c then
+    for _, a in ipairs(c.anims) do
+      a:Stop()
+    end
+    c:Hide()
+  end
+end
+
+local function showChevrons(button)
+  local c = chevronFrame()
+  local parent = button.GetParent and button:GetParent() or UIParent
+  c:SetParent(parent)
+  c:ClearAllPoints()
+  c:SetPoint("TOP", button, "CENTER", 0, -(CHEV_TOP - CHEV_SIZE / 2))
+  c:SetFrameStrata(button.GetFrameStrata and button:GetFrameStrata() or "DIALOG")
+  local level = button.GetFrameLevel and button:GetFrameLevel()
+  if type(level) == "number" then
+    c:SetFrameLevel(level + 2)
+  end
+  c:Show()
+  for _, a in ipairs(c.anims) do
+    a:Play()
+  end
+end
+
+-- True when the notice is shown (else the chat says it).
+local function showFlightHelp(button, say)
+  hideFlightHelp()
+  local H = rawget(_G, "HelpTip")
+  if not (H and H.Show and say) then
+    return false
+  end
+  -- Placed from the button's bottom edge, whatever the button's size: the
+  -- box's top FLIGHT_BOX px under the point's centre, the chevrons between
+  -- (they replace the box's own still arrow).
+  local h = button.GetHeight and button:GetHeight()
+  local half = (type(h) == "number" and h > 0) and h / 2 or 12
+  -- Under the point: the pin stands above it, so the box never turns round
+  -- to go up there.
+  local ok, shown = pcall(H.Show, H, button, {
+    text = say,
+    buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
+    targetPoint = H.Point and H.Point.BottomEdgeCenter,
+    alignment = flightHelpAlignment(H, button),
+    hideArrow = true,
+    offsetY = -(UI.FLIGHT_BOX - half),
+    system = HELP_SYSTEM,
+    autoEdgeFlipping = false,
+    useParentStrata = true,
+  }, button)
+  -- The game may turn it down without an error (it says false): then no
+  -- chevrons without their box, and the chat says it.
+  ok = ok and shown ~= false
+  if ok then
+    UI.flightHelp = { parent = button, text = say }
+    showChevrons(button)
+  end
+  return ok
+end
+
+--- Marks a flight map's point (its button or pin), or nothing (nil). name:
+--- the flight point's name, for the notice under it. True when the
+--- game's notice shows it.
+function UI.markFlight(button, L, name)
   local m = flightMarkFrame()
   restoreButton()
   UI.flightMarkOn = button
   if not button then
+    hideFlightHelp()
     play(m, false)
     m.top:Hide()
     m:Hide()
@@ -1299,11 +1608,20 @@ function UI.markFlight(button, L)
   m:Show()
   m.top:Show()
   play(m, true) -- together: one beat, not two rhythms
+  -- The point's name without its zone ("Shadowprey Village, Desolace"):
+  -- the arrow already shows where, and it fits one line.
+  local place = name and (name:match("^(.-),%s") or name)
+  if not place then
+    hideFlightHelp() -- no notice left at another point
+    return false
+  end
+  return showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(place))
 end
 
 --- The flight map closed: no mark.
 function UI.clearFlightMark()
   UI.flightMarkOn = nil
+  hideFlightHelp()
   restoreButton()
   local m = UI.flightMark
   if m then
