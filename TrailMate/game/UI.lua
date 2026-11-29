@@ -1372,9 +1372,16 @@ end
 -- has it (Forever 1.60.1 does: /tm diag); else the ring and the pin alone.
 local HELP_SYSTEM = "TrailMate"
 
+-- The notice's box: its top this many px under the point's centre, room for
+-- the ring (radius 20) and the two chevrons.
+UI.FLIGHT_BOX = 56
+
+local hideChevrons -- below, with the chevrons
+
 local function hideFlightHelp()
   local H, shown = rawget(_G, "HelpTip"), UI.flightHelp
   UI.flightHelp = nil
+  hideChevrons()
   if not (H and shown) then
     return
   end
@@ -1401,6 +1408,84 @@ local function flightHelpAlignment(H, button)
   return (at < 1 / 3 and A.Left) or (at > 2 / 3 and A.Right) or A.Center
 end
 
+-- Two chevrons between the notice and the point, pointing up at it, that
+-- light up and climb in turn, bottom first: the game's tutorial pointer
+-- does that for a quest objective (the user's video), but Forever's client
+-- does not have it, so the chevron is TrailMate's (tools/make_chevron.lua).
+local CHEVRON = "Interface\\AddOns\\TrailMate\\media\\Chevron"
+local CHEV_SIZE, CHEV_GAP, CHEV_TOP = 22, 12, 30 -- the upper one's centre: 30 px under the point's
+local CHEV_TIME, CHEV_RISE = 0.45, 3
+
+local function chevronFrame()
+  if UI.chevrons then
+    return UI.chevrons
+  end
+  local c = CreateFrame("Frame", "TrailMateFlightChevrons", UIParent)
+  c:SetSize(CHEV_SIZE, CHEV_SIZE + CHEV_GAP)
+  if c.EnableMouse then
+    c:EnableMouse(false) -- the points under it keep their clicks
+  end
+  c.anims, c.tex = {}, {}
+  for i = 1, 2 do
+    local t = c:CreateTexture(nil, "OVERLAY")
+    t:SetSize(CHEV_SIZE, CHEV_SIZE)
+    t:SetPoint("CENTER", c, "TOP", 0, -CHEV_SIZE / 2 - (2 - i) * CHEV_GAP) -- 1: the lower one
+    t:SetTexture(CHEVRON)
+    c.tex[i] = t
+    local group = t.CreateAnimationGroup and t:CreateAnimationGroup()
+    if group then
+      local fade = group:CreateAnimation("Alpha")
+      fade:SetFromAlpha(0.35)
+      fade:SetToAlpha(1)
+      fade:SetDuration(CHEV_TIME)
+      local rise = group:CreateAnimation("Translation")
+      rise:SetOffset(0, CHEV_RISE)
+      rise:SetDuration(CHEV_TIME)
+      for _, a in ipairs({ fade, rise }) do
+        if a.SetSmoothing then
+          a:SetSmoothing("IN_OUT")
+        end
+        -- The upper one a beat after the lower one: a wave towards the point.
+        if a.SetStartDelay then
+          a:SetStartDelay((i - 1) * CHEV_TIME / 2)
+        end
+      end
+      group:SetLooping("BOUNCE")
+      c.anims[#c.anims + 1] = group
+    end
+  end
+  c:Hide()
+  UI.chevrons = c
+  return c
+end
+
+function hideChevrons()
+  local c = UI.chevrons
+  if c then
+    for _, a in ipairs(c.anims) do
+      a:Stop()
+    end
+    c:Hide()
+  end
+end
+
+local function showChevrons(button)
+  local c = chevronFrame()
+  local parent = button.GetParent and button:GetParent() or UIParent
+  c:SetParent(parent)
+  c:ClearAllPoints()
+  c:SetPoint("TOP", button, "CENTER", 0, -(CHEV_TOP - CHEV_SIZE / 2))
+  c:SetFrameStrata(button.GetFrameStrata and button:GetFrameStrata() or "DIALOG")
+  local level = button.GetFrameLevel and button:GetFrameLevel()
+  if type(level) == "number" then
+    c:SetFrameLevel(level + 2)
+  end
+  c:Show()
+  for _, a in ipairs(c.anims) do
+    a:Play()
+  end
+end
+
 -- True when the notice is shown (else the chat says it).
 local function showFlightHelp(button, say)
   hideFlightHelp()
@@ -1408,24 +1493,27 @@ local function showFlightHelp(button, say)
   if not (H and H.Show and say) then
     return false
   end
-  -- Its arrow starts at the button's bottom edge: 4 px clear of the ring
-  -- (radius 20 round the point's centre), whatever the button's size.
+  -- Placed from the button's bottom edge, whatever the button's size: the
+  -- box's top FLIGHT_BOX px under the point's centre, the chevrons between
+  -- (they replace the box's own still arrow).
   local h = button.GetHeight and button:GetHeight()
   local half = (type(h) == "number" and h > 0) and h / 2 or 12
-  -- Under the point, its arrow up at it: the pin stands above the point,
-  -- so the box never turns round to go up there.
+  -- Under the point: the pin stands above it, so the box never turns round
+  -- to go up there.
   local ok = pcall(H.Show, H, button, {
     text = say,
     buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
     targetPoint = H.Point and H.Point.BottomEdgeCenter,
     alignment = flightHelpAlignment(H, button),
-    offsetY = -(24 - half),
+    hideArrow = true,
+    offsetY = -(UI.FLIGHT_BOX - half),
     system = HELP_SYSTEM,
     autoEdgeFlipping = false,
     useParentStrata = true,
   }, button)
   if ok then
     UI.flightHelp = { parent = button, text = say }
+    showChevrons(button)
   end
   return ok
 end

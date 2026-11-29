@@ -920,13 +920,20 @@ describe("addon smoke test", function()
     assert.equals(7, tips[1].info.targetPoint)
     assert.equals(0, tips[1].info.buttonStyle)
     assert.is_false(tips[1].info.autoEdgeFlipping)
-    assert.equals(-12, tips[1].info.offsetY)
+    -- Its own still arrow gives way to TrailMate's two chevrons, which
+    -- climb in turn between the box and the point (the user's video).
+    assert.is_true(tips[1].info.hideArrow)
+    assert.equals(-44, tips[1].info.offsetY) -- the box's top 56 px under the point (a 24 px button)
+    local chevrons = named.TrailMateFlightChevrons
+    assert.is_true(chevrons.visible)
+    assert.equals("Interface\\AddOns\\TrailMate\\media\\Chevron", chevrons.tex[1].texture)
     -- The notice says it: the chat does not repeat it.
     assert.is_nil(output():find("Mapa de vuelos: vuela a", 1, true))
     fire("TAXIMAP_CLOSED")
     assert.is_false(mark.visible)
     assert.is_false(mark.top.visible)
     assert.equals(0, #tips) -- gone with the map
+    assert.is_false(chevrons.visible)
     -- A client without the notice: the chat says it instead.
     rawset(_G, "HelpTip", nil)
     fire("TAXIMAP_OPENED")
