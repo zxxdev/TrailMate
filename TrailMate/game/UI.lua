@@ -1478,6 +1478,8 @@ local function chevronFrame()
     g:SetSize(CHEV_SIZE * 2, CHEV_SIZE * 2)
     g:SetPoint("CENTER", c, "TOP", 0, y)
     g:SetTexture(CHEVRON_GLOW)
+    -- Added to what is under it: a light, not more gold on gold.
+    g:SetBlendMode("ADD")
     g:SetAlpha(0)
     c.glows[i] = g
     local t = c:CreateTexture(nil, "OVERLAY")
