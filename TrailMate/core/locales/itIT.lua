@@ -390,4 +390,30 @@ ns.LOCALES.itIT = {
   ["This client shows no talent trees."] = "Questo client non mostra alberi dei talenti.",
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "Una guida basata sugli alberi classici, non verificata in Forever: %d nomi su %d trovati nei tuoi.",
+  -- The group finder's dungeon, and the flight map's notice.
+  ["Close"] = "Chiudi",
+  ["Fly to %s"] = "Vola a %s",
+  ["Group: %s"] = "Gruppo: %s",
+  ["Group finder"] = "Ricerca gruppo",
+  ["1 quest on the way: click it to get it first"] = "1 missione lungo la strada: clicca per prenderla prima",
+  ["%d quests on the way: click one to get it first"] = "%d missioni lungo la strada: cliccane una per prenderla prima",
+  ["No quests to pick up. Enemies of level %d-%d."] = "Nessuna missione da prendere. Nemici di livello %d-%d.",
+  ["Straight to the entrance"] = "Dritto all'ingresso",
+  ["+%d more: click to list them in chat"] = "+%d altre: clicca per elencarle in chat",
+  ["Click: go and get it first"] = "Clic: vai a prenderla prima",
+  ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
+    "Verso %s: la freccia va all'ingresso. %d missioni da prendere lungo la strada: cliccane una nella finestra.",
+  ["Way to %s: the arrow goes to the entrance."] = "Verso %s: la freccia va all'ingresso.",
+  ["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."] =
+    "Ricerca gruppo: %s. Clicca la barra sotto la finestra (o /tm dungeon go) per la strada e le sue missioni.",
+  ["No dungeon from the group finder: /tm dungeon go <number> from the list."] =
+    "La ricerca gruppo non ha una spedizione: /tm dungeon go <numero> dalla lista.",
+  ["First the way to a dungeon: /tm dungeon go."] = "Prima la strada verso una spedizione: /tm dungeon go.",
+  ["Quests to pick up for %s (/tm dungeon pick <number>):"] = "Missioni da prendere per %s (/tm dungeon pick <numero>):",
+  ["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."] =
+    "Oppure /tm dungeon go <numero>: solo la strada e le sue missioni, la guida aspetta.",
+  ["The way to your group's dungeon (or to one of the list); the guide waits"] =
+    "La strada verso la spedizione del tuo gruppo (o una della lista); la guida aspetta",
+  ["On that way: a quest to pick up first (0: the entrance)"] = "Su quella strada: una missione da prendere prima (0: l'ingresso)",
+  ["What the group finder exposes (for bug reports)"] = "Cosa mostra la ricerca gruppo (per segnalare errori)",
 }

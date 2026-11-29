@@ -390,4 +390,30 @@ ns.LOCALES.ruRU = {
   ["This client shows no talent trees."] = "Этот клиент не показывает деревья талантов.",
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "Руководство по классическим деревьям, не проверено в Forever: найдено %d из %d названий в ваших.",
+  -- The group finder's dungeon, and the flight map's notice.
+  ["Close"] = "Закрыть",
+  ["Fly to %s"] = "Лети в %s",
+  ["Group: %s"] = "Группа: %s",
+  ["Group finder"] = "Поиск группы",
+  ["1 quest on the way: click it to get it first"] = "1 задание по пути: нажми, чтобы сначала взять его",
+  ["%d quests on the way: click one to get it first"] = "Заданий по пути: %d. Нажми на одно, чтобы сначала взять его",
+  ["No quests to pick up. Enemies of level %d-%d."] = "Заданий взять нельзя. Противники уровня %d-%d.",
+  ["Straight to the entrance"] = "Сразу ко входу",
+  ["+%d more: click to list them in chat"] = "Ещё %d: нажми, чтобы вывести их в чат",
+  ["Click: go and get it first"] = "Нажми: сначала за ним",
+  ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
+    "Путь в %s: стрелка ведёт ко входу. Заданий по пути: %d. Нажми на одно в окне.",
+  ["Way to %s: the arrow goes to the entrance."] = "Путь в %s: стрелка ведёт ко входу.",
+  ["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."] =
+    "Поиск группы: %s. Нажми на полосу под окном (или /tm dungeon go), чтобы увидеть путь и задания.",
+  ["No dungeon from the group finder: /tm dungeon go <number> from the list."] =
+    "В поиске группы нет подземелья: /tm dungeon go <номер> из списка.",
+  ["First the way to a dungeon: /tm dungeon go."] = "Сначала путь к подземелью: /tm dungeon go.",
+  ["Quests to pick up for %s (/tm dungeon pick <number>):"] = "Задания для %s (/tm dungeon pick <номер>):",
+  ["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."] =
+    "Или /tm dungeon go <номер>: только путь туда и его задания, руководство ждёт.",
+  ["The way to your group's dungeon (or to one of the list); the guide waits"] =
+    "Путь к подземелью твоей группы (или к одному из списка); руководство ждёт",
+  ["On that way: a quest to pick up first (0: the entrance)"] = "На этом пути: сначала взять задание (0: вход)",
+  ["What the group finder exposes (for bug reports)"] = "Что показывает поиск группы (для отчётов об ошибках)",
 }

@@ -389,4 +389,30 @@ ns.LOCALES.koKR = {
   ["This client shows no talent trees."] = "이 클라이언트에는 특성 트리가 없습니다.",
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "클래식 트리 기준 가이드이며 Forever에서 확인되지 않음: 이름 %d / %d 개를 내 트리에서 찾음.",
+  -- The group finder's dungeon, and the flight map's notice.
+  ["Close"] = "닫기",
+  ["Fly to %s"] = "%s(으)로 비행",
+  ["Group: %s"] = "파티: %s",
+  ["Group finder"] = "파티 찾기",
+  ["1 quest on the way: click it to get it first"] = "가는 길에 퀘스트 1개: 클릭하면 먼저 받으러 갑니다",
+  ["%d quests on the way: click one to get it first"] = "가는 길에 퀘스트 %d개: 하나를 클릭하면 먼저 받으러 갑니다",
+  ["No quests to pick up. Enemies of level %d-%d."] = "받을 퀘스트가 없습니다. 적 레벨 %d-%d.",
+  ["Straight to the entrance"] = "바로 입구로",
+  ["+%d more: click to list them in chat"] = "+%d개 더: 클릭하면 대화창에 표시",
+  ["Click: go and get it first"] = "클릭: 먼저 받으러 가기",
+  ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
+    "%s 가는 길: 화살표가 입구를 가리킵니다. 가는 길에 받을 퀘스트 %d개: 창에서 하나를 클릭하세요.",
+  ["Way to %s: the arrow goes to the entrance."] = "%s 가는 길: 화살표가 입구를 가리킵니다.",
+  ["Group finder: %s. Click the bar under the window (or /tm dungeon go) for the way there and its quests."] =
+    "파티 찾기: %s. 창 아래 막대를 클릭하면(또는 /tm dungeon go) 가는 길과 퀘스트를 보여 줍니다.",
+  ["No dungeon from the group finder: /tm dungeon go <number> from the list."] =
+    "파티 찾기에 던전이 없습니다: 목록에서 /tm dungeon go <번호>.",
+  ["First the way to a dungeon: /tm dungeon go."] = "먼저 던전으로 가는 길: /tm dungeon go.",
+  ["Quests to pick up for %s (/tm dungeon pick <number>):"] = "%s에서 받을 퀘스트 (/tm dungeon pick <번호>):",
+  ["Or /tm dungeon go <number>: just the way there and its quests, the guide waits."] =
+    "또는 /tm dungeon go <번호>: 가는 길과 퀘스트만, 가이드는 기다립니다.",
+  ["The way to your group's dungeon (or to one of the list); the guide waits"] =
+    "파티 던전(또는 목록의 던전)으로 가는 길; 가이드는 기다립니다",
+  ["On that way: a quest to pick up first (0: the entrance)"] = "그 길에서: 먼저 받을 퀘스트 (0: 입구)",
+  ["What the group finder exposes (for bug reports)"] = "파티 찾기가 보여 주는 것 (오류 보고용)",
 }
