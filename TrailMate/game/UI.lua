@@ -30,7 +30,7 @@ local function setNext(f, lines, indices, cmds)
   for i, b in ipairs(f.rows) do
     b.label:SetText(lines[i] or "")
     b.index = indices and indices[i] or nil
-    b.cmd = cmds and cmds[i] or nil
+    b.cmd = cmds and cmds[i] or false -- false, not nil: a field that is there
     b:SetShown(lines[i] ~= nil)
   end
 end

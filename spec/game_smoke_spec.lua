@@ -1337,7 +1337,7 @@ describe("addon smoke test", function()
       end)
       _G.SlashCmdList.TRAILMATE("diario")
       local window = named.TrailMateFrame
-      assert.equals("Hacer: Lobos", window.step.shown_text)
+      local before = window.step.shown_text -- the route's step, whatever it is
       -- Listed for Razorfen Downs: said once, and a bar under the window.
       fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
       fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
@@ -1347,7 +1347,7 @@ describe("addon smoke test", function()
       assert.equals("Grupo: Razorfen Downs", chip.label.shown_text)
       assert.equals("dungeon go", chip.cmd)
       -- The guide is untouched until the player clicks the bar.
-      assert.equals("Hacer: Lobos", window.step.shown_text)
+      assert.equals(before, window.step.shown_text)
       chip.scripts.OnClick(chip)
       assert.equals("Razorfen Downs", window.title.shown_text)
       assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
@@ -1394,7 +1394,8 @@ describe("addon smoke test", function()
       fire("PLAYER_ENTERING_WORLD", false, false)
       tick()
       assert.is_false(window.chips[1].visible == true and window.chips[1].cmd == "dungeon go")
-      assert.equals("Hacer: Lobos", window.step.shown_text)
+      assert.not_equals("Razorfen Downs", window.title.shown_text)
+      assert.is_false(window.back.visible)
       -- No listing and no group: forgotten.
       listed = false
       fire("GROUP_ROSTER_UPDATE")
@@ -1408,10 +1409,11 @@ describe("addon smoke test", function()
       rawset(_G, "UnitLevel", function() return 8 end)
     end)
     _G.SlashCmdList.TRAILMATE("diario")
+    local window = named.TrailMateFrame
+    local before = window.step.shown_text -- the route's step, whatever it is
     _G.SlashCmdList.TRAILMATE("mazmorras")
     assert.matches("O /tm mazmorra ir <número>", output())
     _G.SlashCmdList.TRAILMATE("mazmorra ir 4")
-    local window = named.TrailMateFrame
     assert.equals("Razorfen Downs", window.title.shown_text)
     assert.matches("Camino a Razorfen Downs: la flecha va a la entrada%. 2 misiones", output())
     _G.SlashCmdList.TRAILMATE("mazmorra misiones")
@@ -1421,7 +1423,7 @@ describe("addon smoke test", function()
     _G.SlashCmdList.TRAILMATE("mazmorra coger 0")
     assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
     window.back.scripts.OnClick(window.back)
-    assert.equals("Hacer: Lobos", window.step.shown_text)
+    assert.equals(before, window.step.shown_text)
     assert.is_nil(_G.TrailMateCharDB.groupTrip)
     -- Not on a way: pick says how to start one.
     _G.SlashCmdList.TRAILMATE("mazmorra coger 1")
