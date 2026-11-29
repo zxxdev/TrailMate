@@ -1385,15 +1385,15 @@ local function hideFlightHelp()
   end
 end
 
-local function showFlightHelp(button, text)
+local function showFlightHelp(button, say)
   hideFlightHelp()
   local H = rawget(_G, "HelpTip")
-  if not (H and H.Show and text) then
+  if not (H and H.Show and say) then
     return
   end
   -- Under the point, its arrow up at it: the pin stands above the point.
   local ok = pcall(H.Show, H, button, {
-    text = text,
+    text = say,
     buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
     targetPoint = H.Point and H.Point.BottomEdgeCenter,
     alignment = H.Alignment and H.Alignment.Center,
@@ -1403,7 +1403,7 @@ local function showFlightHelp(button, text)
     useParentStrata = true,
   }, button)
   if ok then
-    UI.flightHelp = { parent = button, text = text }
+    UI.flightHelp = { parent = button, text = say }
   end
 end
 
