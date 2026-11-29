@@ -801,6 +801,17 @@ describe("addon smoke test", function()
     _G.SlashCmdList.TRAILMATE("plan")
     assert.equals("Hacer: Lobos", window.step.shown_text)
     assert.is_nil(_G.TrailMateCharDB.trip)
+    -- On a trip, choosing the zone the player is in ends the trip (the
+    -- user's case: at Grom'gol, Badlands chosen, then Stranglethorn Vale,
+    -- and the window kept showing the trip).
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    assert.equals("Viaje", window.counter.shown_text)
+    local bestMap = _G.C_Map.GetBestMapForUnit
+    _G.C_Map.GetBestMapForUnit = function() return 1434 end
+    _G.SlashCmdList.TRAILMATE("zona " .. index)
+    _G.C_Map.GetBestMapForUnit = bestMap
+    assert.not_equals("Viaje", window.counter.shown_text)
+    assert.is_nil(_G.TrailMateCharDB.trip)
     rawset(_G, "C_TaxiMap", nil)
     rawset(_G, "CreateVector2D", nil)
   end)

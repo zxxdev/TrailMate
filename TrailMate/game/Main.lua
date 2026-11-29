@@ -1562,6 +1562,13 @@ local function chooseZone(rest)
   cdb.prefs.focusZone, cdb.guideName = z.mapID, nil
   local name = Api.mapName(z.mapID) or z.name
   say(L["Next zone: %s."]:format(name))
+  -- A trip to the zone chosen before ends here: the new choice replaces it
+  -- (the user's case: at Grom'gol, Badlands chosen, then Stranglethorn Vale,
+  -- and the window kept the trip to Badlands).
+  if detour and detour.zone then
+    detour, arrowStep = nil, false
+  end
+  cdb.trip = nil
   if Api.position() == z.mapID then
     -- Already here: start with the place's quests and the hearthstone.
     cdb.arrival, cdb.arrivalDone = z.mapID, {}
