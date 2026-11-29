@@ -12,6 +12,9 @@ ns.Strategy = Strategy
 Strategy.EDGE = 3
 Strategy.TOO_LOW = 2
 Strategy.SOON = 4
+-- At most this many of a guide's steps left in a zone count like quests in
+-- the log when ranking it (enough to list it, not to swamp the rest).
+Strategy.GUIDE_BONUS = 3
 
 --- How well a zone suits a level: 3 right in range, 1 at either edge,
 --- 0 outgrown, nil when it is still too dangerous.

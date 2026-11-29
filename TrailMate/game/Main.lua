@@ -1310,7 +1310,26 @@ local function strategyList()
   if type(level) ~= "number" then
     return {}, "", false
   end
-  local advice = ns.Strategy.advise(level, Api.faction(), playerPoint().mapID, lastCounts)
+  -- Quests in the log by zone, and the zones where the guide followed has
+  -- steps left: those are choices too (the user's case: at level 39 the
+  -- guide was 36-39 Desolace, and Desolace, nearly outgrown by the zone
+  -- table, came seventh and was not listed).
+  local counts = {}
+  for mapID, n in pairs(lastCounts or {}) do
+    counts[mapID] = n
+  end
+  if plan and ns.Guide.isGuide(plan) and statuses then
+    local left = {}
+    for i, s in ipairs(plan.steps) do
+      if s.mapID and statuses[i] == "pending" and not s.soft then
+        left[s.mapID] = (left[s.mapID] or 0) + 1
+      end
+    end
+    for mapID, n in pairs(left) do
+      counts[mapID] = (counts[mapID] or 0) + math.min(n, ns.Strategy.GUIDE_BONUS)
+    end
+  end
+  local advice = ns.Strategy.advise(level, Api.faction(), playerPoint().mapID, counts)
   lastZones = {}
   if advice.best then
     lastZones[1] = advice.best

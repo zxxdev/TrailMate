@@ -1232,6 +1232,10 @@ describe("addon smoke test", function()
     end
     _G.SlashCmdList.TRAILMATE("estrategia")
     local index = output():match("%[(%d+)%] Stranglethorn Vale")
+    -- Desolace, where the guide has steps left, is listed to choose too
+    -- (the user's case: nearly outgrown by the zone table, it came seventh
+    -- and only "automatic" led there).
+    assert.matches("%[%d+%] Desolace", output())
     local mapInfo = _G.C_Map.GetMapInfo
     _G.C_Map.GetMapInfo = function(id) return id == 1434 and { name = "Stranglethorn Vale" } or nil end
     finally(function()
