@@ -12,7 +12,7 @@ Un entrenador de subida de nivel para **World of Warcraft: Forever** (versión 1
 
 **No necesita ningún otro addon.** La flecha, las marcas del minimapa y del mapa del mundo, las guías y el planificador de viajes son suyos. Puedes tener otros addons instalados; TrailMate no los usa.
 
-> **Estado: beta (0.5.2-beta).** Se juega y se prueba sobre todo con un personaje, un cazador de la Horda entre los niveles 33 y 37; las misiones de clase se comprobaron además con un chamán trol de nivel 1. Habrá cosas por pulir: mira los [problemas conocidos](#problemas-conocidos). Los avisos de fallos y las pull requests son bienvenidos, en inglés o en español ([CONTRIBUTING.es.md](CONTRIBUTING.es.md)). Sin relación con Blizzard Entertainment.
+> **Estado: beta (0.5.3-beta).** Se juega y se prueba sobre todo con un personaje, un cazador de la Horda entre los niveles 33 y 39; las misiones de clase se comprobaron además con un chamán trol de nivel 1. Habrá cosas por pulir: mira los [problemas conocidos](#problemas-conocidos). Los avisos de fallos y las pull requests son bienvenidos, en inglés o en español ([CONTRIBUTING.es.md](CONTRIBUTING.es.md)). Sin relación con Blizzard Entertainment.
 
 ## Capturas
 
@@ -193,6 +193,7 @@ Vistos en el juego; cada uno tiene su issue en GitHub.
 - Todavía no trae caminos andados: hasta que recorres un camino una vez, la flecha apunta en línea recta al objetivo.
 - En WoW Forever el juego no les dice a los addons qué misiones hay sin coger ni dónde están los objetivos de las misiones: las guías y el atlas cubren ese hueco.
 - El consejo del vendedor usa el nivel de objeto como guía aproximada para el equipo, no sus estadísticas.
+- La mazmorra de tu grupo: The Stockade no tiene actividad en el buscador de grupo de Forever, y las mazmorras nuevas de Forever (Hall of Thanes, City of Dalaran, The Drowned City y las demás) aún no están en los datos de TrailMate, así que un grupo para ellas no se ofrece. `/tm mazmorra ir` sigue sirviendo para The Stockade.
 
 ## Proyectos relacionados
 

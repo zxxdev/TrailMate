@@ -12,7 +12,7 @@ A leveling coach for **World of Warcraft: Forever** (game version 1.60, interfac
 
 **It needs no other addon.** The arrow, the minimap and world map marks, the guides and the travel planner are all its own. Other addons can stay installed; TrailMate does not use them.
 
-> **Status: beta (0.5.2-beta).** It is played and tested mostly on one character, a Horde hunter between levels 33 and 37; the class quests were also checked on a level 1 troll shaman. Expect rough edges: see [Known issues](#known-issues). Reports and pull requests are welcome, in English or Spanish ([CONTRIBUTING.md](CONTRIBUTING.md)). Not affiliated with Blizzard Entertainment.
+> **Status: beta (0.5.3-beta).** It is played and tested mostly on one character, a Horde hunter between levels 33 and 39; the class quests were also checked on a level 1 troll shaman. Expect rough edges: see [Known issues](#known-issues). Reports and pull requests are welcome, in English or Spanish ([CONTRIBUTING.md](CONTRIBUTING.md)). Not affiliated with Blizzard Entertainment.
 
 ## Screenshots
 
@@ -191,6 +191,7 @@ Seen in the game; each one has an issue on GitHub.
 - No walked paths ship yet: until you walk a path once, the arrow points straight at the target.
 - On WoW Forever the game does not tell addons about quests you have not picked up yet, nor where quest objectives are: guides and the atlas fill that gap.
 - The vendor advice uses item level as a rough guide for gear, not stats.
+- Your group's dungeon: The Stockade has no activity in Forever's group finder, and Forever's new dungeons (Hall of Thanes, City of Dalaran, The Drowned City and the rest) are not in TrailMate's data yet, so a group for them is not offered. `/tm dungeon go` still works for The Stockade.
 
 ## Related work
 
