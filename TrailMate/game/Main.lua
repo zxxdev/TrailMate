@@ -2137,6 +2137,18 @@ end)
 -- chat. Each run is kept apart (listed, applied, in a group), up to five.
 alias({ "lfg" }, function()
   local lines = Api.lfgProbe()
+  -- What TrailMate makes of it: the dungeon of each activity, and what the
+  -- watch keeps (to tell a client that says nothing from one TrailMate
+  -- misreads).
+  for _, a in ipairs(Api.lfgActivities()) do
+    local info = Api.lfgActivityInfo(a.activityID)
+    local d = ns.Dungeons.forActivity(ns.DUNGEONS, a.activityID, info and info.name, ns.GROUP_FINDER)
+    lines[#lines + 1] = ("activity %d (%s, category %s) -> %s"):format(a.activityID, a.source,
+      tostring(info and info.categoryID), d and d.name or "no dungeon")
+  end
+  local s = cdb and cdb.group
+  lines[#lines + 1] = ("watch %s entered %s offer %s way %s"):format(tostring(s and s.id), tostring(s and s.entered),
+    tostring(groupOffer() and groupOffer().name), tostring(detour and detour.group))
   TrailMateDB.lfg = TrailMateDB.lfg or {}
   table.insert(TrailMateDB.lfg, 1, lines)
   while #TrailMateDB.lfg > 5 do
