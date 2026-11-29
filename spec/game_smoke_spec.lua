@@ -804,6 +804,7 @@ describe("addon smoke test", function()
     -- On a trip, choosing the zone the player is in ends the trip (the
     -- user's case: at Grom'gol, Badlands chosen, then Stranglethorn Vale,
     -- and the window kept showing the trip).
+    _G.SlashCmdList.TRAILMATE("estrategia") -- the numbered list, gone with the reload above
     _G.SlashCmdList.TRAILMATE("zona " .. index)
     assert.equals("Viaje", window.counter.shown_text)
     local bestMap = _G.C_Map.GetBestMapForUnit
