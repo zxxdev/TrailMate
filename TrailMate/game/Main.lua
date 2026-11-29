@@ -275,7 +275,8 @@ local function render()
     local step = plan and current and plan.steps[current]
     ns.UI.renderMarked(detour, step and step.text, ns.Guide.isGuide(plan), L)
   else
-    ns.UI.render(plan, current, statuses, L, markMethod, progress and progress.focus)
+    local focus = progress and progress.focus
+    ns.UI.render(plan, current, statuses, L, markMethod, focus, focus and Api.mapName(focus))
   end
 end
 

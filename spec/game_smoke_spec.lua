@@ -1198,8 +1198,16 @@ describe("addon smoke test", function()
     end
     _G.SlashCmdList.TRAILMATE("estrategia")
     local index = output():match("%[(%d+)%] Stranglethorn Vale")
+    local mapInfo = _G.C_Map.GetMapInfo
+    _G.C_Map.GetMapInfo = function(id) return id == 1434 and { name = "Stranglethorn Vale" } or nil end
+    finally(function()
+      _G.C_Map.GetMapInfo = mapInfo
+    end)
     _G.SlashCmdList.TRAILMATE("zona " .. index)
-    assert.equals("Guía: 36-39 Desolace", window.title.shown_text)
+    -- The title names the zone and the count is of the guide's steps there
+    -- (the user asked: "36-39 Desolace" and "26 of 90" did not look like it).
+    assert.equals("Guía: Stranglethorn Vale", window.title.shown_text)
+    assert.matches("^%d+ de 30 hechos$", window.counter.shown_text)
     -- A quest step in Stranglethorn Vale, not Desolace nor the zeppelin.
     assert.equals(1434, stepMap())
     assert.is_nil(window.step.shown_text:find("zeppelin", 1, true))

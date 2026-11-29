@@ -1178,8 +1178,9 @@ function UI.renderGroup(g, L)
 end
 
 --- Draws the plan state. Any argument may be nil. focus: the zone the
---- player chose (a map), whose steps come first in the rows.
-function UI.render(plan, current, statuses, L, arrowMethod, focus)
+--- player chose (a map), whose steps come first in the rows; focusName:
+--- its name, for the title while its steps lead.
+function UI.render(plan, current, statuses, L, arrowMethod, focus, focusName)
   local f = UI.frame
   if not f then
     return
@@ -1214,15 +1215,25 @@ function UI.render(plan, current, statuses, L, arrowMethod, focus)
   if UI.previewPinned() or (UI.preview and UI.preview:IsShown()) then
     showPreview(f)
   end
+  -- In the part of the chosen zone: the title names the zone, and the
+  -- count is of the steps there (the user asked: "36-39 Desolace" and
+  -- "26 of 90" while doing Stranglethorn Vale did not look like it).
+  local inFocus = focus and focusName and step.mapID == focus
+  if inFocus then
+    f.title:SetText(ns.Guide.isGuide(plan) and L["Guide: %s"]:format(focusName) or L["Route: %s"]:format(focusName))
+  end
   -- How far along: steps done or skipped, not the place of the current one
   -- (a step chosen from the list would make that look further than it is).
-  local passed = 0
+  local passed, total = 0, 0
   for i = 1, #plan.steps do
-    if statuses and (statuses[i] == "done" or statuses[i] == "skipped") then
-      passed = passed + 1
+    if not inFocus or plan.steps[i].mapID == focus then
+      total = total + 1
+      if statuses and (statuses[i] == "done" or statuses[i] == "skipped") then
+        passed = passed + 1
+      end
     end
   end
-  f.counter:SetText(L["%d of %d done"]:format(passed, #plan.steps))
+  f.counter:SetText(L["%d of %d done"]:format(passed, total))
   setStepLook(f, step.type)
   f.step:SetText(step.text)
   f.why:SetText(step.why or "")
