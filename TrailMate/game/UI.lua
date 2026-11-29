@@ -1385,30 +1385,54 @@ local function hideFlightHelp()
   end
 end
 
+-- How the notice lines up with the point: a point in the left third of
+-- its map gets a box that grows to the right (and the other way round), so
+-- the box stays on the screen (the flight map sits at its left edge).
+local function flightHelpAlignment(H, button)
+  local A = H.Alignment
+  local parent = button.GetParent and button:GetParent()
+  local x = button.GetCenter and button:GetCenter()
+  local left = parent and parent.GetLeft and parent:GetLeft()
+  local width = parent and parent.GetWidth and parent:GetWidth()
+  if not (A and type(x) == "number" and type(left) == "number" and type(width) == "number" and width > 0) then
+    return A and A.Center
+  end
+  local at = (x - left) / width
+  return (at < 1 / 3 and A.Left) or (at > 2 / 3 and A.Right) or A.Center
+end
+
+-- True when the notice is shown (else the chat says it).
 local function showFlightHelp(button, say)
   hideFlightHelp()
   local H = rawget(_G, "HelpTip")
   if not (H and H.Show and say) then
-    return
+    return false
   end
-  -- Under the point, its arrow up at it: the pin stands above the point.
+  -- Its arrow starts at the button's bottom edge: 4 px clear of the ring
+  -- (radius 20 round the point's centre), whatever the button's size.
+  local h = button.GetHeight and button:GetHeight()
+  local half = (type(h) == "number" and h > 0) and h / 2 or 12
+  -- Under the point, its arrow up at it: the pin stands above the point,
+  -- so the box never turns round to go up there.
   local ok = pcall(H.Show, H, button, {
     text = say,
     buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
     targetPoint = H.Point and H.Point.BottomEdgeCenter,
-    alignment = H.Alignment and H.Alignment.Center,
-    offsetY = -10, -- clear of the ring round the point
+    alignment = flightHelpAlignment(H, button),
+    offsetY = -(24 - half),
     system = HELP_SYSTEM,
-    autoEdgeFlipping = true, -- near the map's edge it turns round
+    autoEdgeFlipping = false,
     useParentStrata = true,
   }, button)
   if ok then
     UI.flightHelp = { parent = button, text = say }
   end
+  return ok
 end
 
 --- Marks a flight map's point (its button or pin), or nothing (nil). name:
---- the flight point's name, for the notice under it.
+--- the flight point's name, for the notice under it. True when the
+--- game's notice shows it.
 function UI.markFlight(button, L, name)
   local m = flightMarkFrame()
   restoreButton()
@@ -1455,9 +1479,10 @@ function UI.markFlight(button, L, name)
   m:Show()
   m.top:Show()
   play(m, true) -- together: one beat, not two rhythms
-  if name then
-    showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(name))
-  end
+  -- The point's name without its zone ("Shadowprey Village, Desolace"):
+  -- the arrow already shows where, and it fits one line.
+  local place = name and (name:match("^(.-),%s") or name)
+  return place ~= nil and showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(place))
 end
 
 --- The flight map closed: no mark.

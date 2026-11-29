@@ -3018,9 +3018,10 @@ handlers.TAXIMAP_OPENED = function()
     after(0.1, function()
       guard("flight map", function()
         local button = Api.flightButton(goal)
-        ns.UI.markFlight(button, L, goal)
-        -- Said too, so the player looks for it (and knows it was found).
-        if button then
+        local noticed = ns.UI.markFlight(button, L, goal)
+        -- Said in the chat when the game's notice cannot say it, so the
+        -- player looks for it (and knows it was found).
+        if button and not noticed then
           say(L["Flight map: fly to %s (marked in gold)."]:format(goal))
         end
       end)

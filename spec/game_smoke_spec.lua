@@ -908,20 +908,30 @@ describe("addon smoke test", function()
     fire("TAXIMAP_OPENED")
     local mark = named.TrailMateFlightMark
     assert.is_true(mark.visible)
-    -- Seen on the parchment: a ring and the purple pin over the point, and said.
+    -- Seen on the parchment: a ring and the purple pin over the point.
     assert.is_true(mark.top.visible)
-    assert.matches("Mapa de vuelos: vuela a Grom'gol", output())
     -- And the game's own notice under the point, as for a quest objective
-    -- (the user's video): where to fly, its arrow up at the point.
+    -- (the user's video): where to fly, its arrow up at the point, clear
+    -- of the ring (24 px below the centre with the fake's 24 px button),
+    -- never turning round up into the pin.
     assert.equals(1, #tips)
     assert.equals("Vuela a Grom'gol", tips[1].info.text)
     assert.equals(gromgol, tips[1].region)
     assert.equals(7, tips[1].info.targetPoint)
     assert.equals(0, tips[1].info.buttonStyle)
+    assert.is_false(tips[1].info.autoEdgeFlipping)
+    assert.equals(-12, tips[1].info.offsetY)
+    -- The notice says it: the chat does not repeat it.
+    assert.is_nil(output():find("Mapa de vuelos: vuela a", 1, true))
     fire("TAXIMAP_CLOSED")
     assert.is_false(mark.visible)
     assert.is_false(mark.top.visible)
     assert.equals(0, #tips) -- gone with the map
+    -- A client without the notice: the chat says it instead.
+    rawset(_G, "HelpTip", nil)
+    fire("TAXIMAP_OPENED")
+    assert.matches("Mapa de vuelos: vuela a Grom'gol", output())
+    fire("TAXIMAP_CLOSED")
     -- Without that flight (Grom'gol grey on the flight map: not learned, or
     -- not connected), never to the flight master: straight to the step.
     _G.C_TaxiMap.GetAllTaxiNodes = function()
