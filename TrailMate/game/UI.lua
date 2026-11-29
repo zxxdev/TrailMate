@@ -1372,9 +1372,11 @@ end
 -- has it (Forever 1.60.1 does: /tm diag); else the ring and the pin alone.
 local HELP_SYSTEM = "TrailMate"
 
--- The notice's box: its top this many px under the point's centre, room for
+-- The notice's box: its top about 58 px under the point's centre, room for
 -- the ring (radius 20) and the two chevrons, about 6 px clear of the lower.
-UI.FLIGHT_BOX = 58
+-- HelpTip keeps room for its arrow even when hidden (about 12 px, measured
+-- in the user's video of Forever's flight map), so the offset asks 12 less.
+UI.FLIGHT_BOX = 46
 
 local hideChevrons -- below, with the chevrons
 

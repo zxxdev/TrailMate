@@ -923,7 +923,8 @@ describe("addon smoke test", function()
     -- Its own still arrow gives way to TrailMate's two chevrons, which
     -- climb in turn between the box and the point (the user's video).
     assert.is_true(tips[1].info.hideArrow)
-    assert.equals(-46, tips[1].info.offsetY) -- the box's top 58 px under the point (a 24 px button)
+    -- The box's top 58 px under the point (a 24 px button; HelpTip adds 12).
+    assert.equals(-34, tips[1].info.offsetY)
     local chevrons = named.TrailMateFlightChevrons
     assert.is_true(chevrons.visible)
     assert.equals("Interface\\AddOns\\TrailMate\\media\\Chevron", chevrons.tex[1].texture)
