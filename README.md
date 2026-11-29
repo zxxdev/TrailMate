@@ -167,6 +167,8 @@ The pictures are drawn by code, so they can be checked by tests and rebuilt at a
 lua tools/make_arrow.lua   # media/Arrow.tga: the arrow, 128 angles
 lua tools/make_icon.lua    # media/Icon*.tga: the badge with the paw, one per companion
 lua tools/make_pin.lua     # media/Pin.tga: the map pin
+lua tools/make_ring.lua    # media/Ring.tga, Glow.tga: the flight map's mark
+lua tools/make_chevron.lua # media/Chevron.tga: the chevrons under the flight map's notice
 ```
 
 ## Roadmap
