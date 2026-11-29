@@ -921,8 +921,8 @@ function Api.lfgProbe()
     end
   end
   local listed = safe(L.HasActiveEntryInfo)
-  lines[#lines + 1] = ("listed %s %s"):format(tostring(listed), listed and fields(safe(L.GetActiveEntryInfo), LISTING_FIELDS)
-    or "")
+  local entry = listed and fields(safe(L.GetActiveEntryInfo), LISTING_FIELDS) or ""
+  lines[#lines + 1] = ("listed %s %s"):format(tostring(listed), entry)
   for _, resultID in ipairs(safe(L.GetApplications) or {}) do
     local _, status, pending = safe(L.GetApplicationInfo, resultID)
     lines[#lines + 1] = ("applied %s status %s pending %s %s"):format(tostring(resultID), tostring(status),
