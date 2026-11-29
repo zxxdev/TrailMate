@@ -1373,8 +1373,8 @@ end
 local HELP_SYSTEM = "TrailMate"
 
 -- The notice's box: its top this many px under the point's centre, room for
--- the ring (radius 20) and the two chevrons.
-UI.FLIGHT_BOX = 56
+-- the ring (radius 20) and the two chevrons, about 6 px clear of the lower.
+UI.FLIGHT_BOX = 58
 
 local hideChevrons -- below, with the chevrons
 
@@ -1409,12 +1409,22 @@ local function flightHelpAlignment(H, button)
 end
 
 -- Two chevrons between the notice and the point, pointing up at it, that
--- light up and climb in turn, bottom first: the game's tutorial pointer
--- does that for a quest objective (the user's video), but Forever's client
--- does not have it, so the chevron is TrailMate's (tools/make_chevron.lua).
+-- light up in turn, bottom first, stay lit a moment and dim in the same
+-- order: a wave towards the point. The game's tutorial pointer does that
+-- for a quest objective (the user's video), but Forever's client does not
+-- have it, so the chevron is TrailMate's (tools/make_chevron.lua). Only
+-- their light changes: the game moves things in whole-pixel steps, which
+-- stutter (seen with the flight mark).
 local CHEVRON = "Interface\\AddOns\\TrailMate\\media\\Chevron"
-local CHEV_SIZE, CHEV_GAP, CHEV_TOP = 22, 12, 30 -- the upper one's centre: 30 px under the point's
-local CHEV_TIME, CHEV_RISE = 0.45, 3
+local CHEV_SIZE, CHEV_GAP, CHEV_TOP = 22, 14, 30 -- the upper one's centre: 30 px under the point's
+local CHEV_DIM = 0.35 -- their light while waiting for their turn
+-- One loop of 0.95 s, the same for both so they never drift apart: when
+-- each lights up (0.25 s) and dims (0.35 s), in seconds from the start.
+local CHEV_STEPS = {
+  { on = 0, off = 0.45, tail = 0.15 }, -- the lower one
+  { on = 0.15, off = 0.60, tail = 0 }, -- the upper one
+}
+local CHEV_ON, CHEV_OFF = 0.25, 0.35
 
 local function chevronFrame()
   if UI.chevrons then
@@ -1431,26 +1441,31 @@ local function chevronFrame()
     t:SetSize(CHEV_SIZE, CHEV_SIZE)
     t:SetPoint("CENTER", c, "TOP", 0, -CHEV_SIZE / 2 - (2 - i) * CHEV_GAP) -- 1: the lower one
     t:SetTexture(CHEVRON)
+    t:SetAlpha(CHEV_DIM) -- dim while it waits, never a flash
     c.tex[i] = t
     local group = t.CreateAnimationGroup and t:CreateAnimationGroup()
     if group then
-      local fade = group:CreateAnimation("Alpha")
-      fade:SetFromAlpha(0.35)
-      fade:SetToAlpha(1)
-      fade:SetDuration(CHEV_TIME)
-      local rise = group:CreateAnimation("Translation")
-      rise:SetOffset(0, CHEV_RISE)
-      rise:SetDuration(CHEV_TIME)
-      for _, a in ipairs({ fade, rise }) do
-        if a.SetSmoothing then
-          a:SetSmoothing("IN_OUT")
-        end
-        -- The upper one a beat after the lower one: a wave towards the point.
-        if a.SetStartDelay then
-          a:SetStartDelay((i - 1) * CHEV_TIME / 2)
-        end
+      local step = CHEV_STEPS[i]
+      local on = group:CreateAnimation("Alpha")
+      on:SetFromAlpha(CHEV_DIM)
+      on:SetToAlpha(1)
+      on:SetDuration(CHEV_ON)
+      local off = group:CreateAnimation("Alpha")
+      off:SetFromAlpha(1)
+      off:SetToAlpha(CHEV_DIM)
+      off:SetDuration(CHEV_OFF)
+      if on.SetStartDelay then
+        on:SetStartDelay(step.on)
+        off:SetStartDelay(step.off)
       end
-      group:SetLooping("BOUNCE")
+      if off.SetEndDelay then
+        off:SetEndDelay(step.tail)
+      end
+      if on.SetSmoothing then
+        on:SetSmoothing("OUT")
+        off:SetSmoothing("IN")
+      end
+      group:SetLooping("REPEAT")
       c.anims[#c.anims + 1] = group
     end
   end

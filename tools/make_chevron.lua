@@ -14,7 +14,9 @@ M.SIZE = 32
 -- (y down), half the width of an arm and the dark edge round it.
 M.TIP = { 16, 9 }
 M.LEFT, M.RIGHT = { 4, 23 }, { 28, 23 }
-M.HALF, M.EDGE = 2.5, 1.5
+-- The dark edge draws the shape on the parchment (gold on it has little
+-- contrast): 2 px, so it stays sharp at small interface scales.
+M.HALF, M.EDGE = 2.5, 2.0
 
 local GOLD = { 1.00, 0.80, 0.22 }
 local DARK = { 0.23, 0.15, 0.00 }
