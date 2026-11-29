@@ -848,8 +848,10 @@ function startGroupTrip(id, quiet)
   end
   if not quiet then
     local n = #detour.view.quests
-    local many = L["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."]
-    say(n > 0 and many:format(d.name, n) or L["Way to %s: the arrow goes to the entrance."]:format(d.name))
+    local text = n > 0
+      and L["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."]
+      or L["Way to %s: the arrow goes to the entrance."]
+    say(text:format(d.name, n))
   end
   updateTarget(true)
   render()

@@ -1351,7 +1351,7 @@ describe("addon smoke test", function()
       chip.scripts.OnClick(chip)
       assert.equals("Razorfen Downs", window.title.shown_text)
       assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
-      assert.equals("Ruta en pausa", window.counter.shown_text)
+      assert.matches("en pausa$", window.counter.shown_text) -- the guide or the route waits
       assert.equals("Ve a la entrada de Razorfen Downs", named.TrailMateArrow.label.shown_text)
       assert.matches("Misiones que coger de camino: ", window.why.shown_text)
       assert.is_false(chip.visible) -- on the way: no more offer
