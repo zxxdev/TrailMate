@@ -3018,7 +3018,7 @@ handlers.TAXIMAP_OPENED = function()
     after(0.1, function()
       guard("flight map", function()
         local button = Api.flightButton(goal)
-        ns.UI.markFlight(button, L)
+        ns.UI.markFlight(button, L, goal)
         -- Said too, so the player looks for it (and knows it was found).
         if button then
           say(L["Flight map: fly to %s (marked in gold)."]:format(goal))

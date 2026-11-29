@@ -1366,12 +1366,55 @@ local function play(m, on)
   end
 end
 
---- Marks a flight map's point (its button or pin), or nothing (nil).
-function UI.markFlight(button, L)
+-- The game's own tutorial notice (HelpTip: a dark box with a glowing gold
+-- edge and an arrow) under the point, saying where to fly, the way the game
+-- points out a quest objective (the user's video). Only where the client
+-- has it (Forever 1.60.1 does: /tm diag); else the ring and the pin alone.
+local HELP_SYSTEM = "TrailMate"
+
+local function hideFlightHelp()
+  local H, shown = rawget(_G, "HelpTip"), UI.flightHelp
+  UI.flightHelp = nil
+  if not (H and shown) then
+    return
+  end
+  if H.HideAllSystem then
+    pcall(H.HideAllSystem, H, HELP_SYSTEM)
+  elseif H.Hide then
+    pcall(H.Hide, H, shown.parent, shown.text)
+  end
+end
+
+local function showFlightHelp(button, text)
+  hideFlightHelp()
+  local H = rawget(_G, "HelpTip")
+  if not (H and H.Show and text) then
+    return
+  end
+  -- Under the point, its arrow up at it: the pin stands above the point.
+  local ok = pcall(H.Show, H, button, {
+    text = text,
+    buttonStyle = H.ButtonStyle and H.ButtonStyle.None,
+    targetPoint = H.Point and H.Point.BottomEdgeCenter,
+    alignment = H.Alignment and H.Alignment.Center,
+    offsetY = -10, -- clear of the ring round the point
+    system = HELP_SYSTEM,
+    autoEdgeFlipping = true, -- near the map's edge it turns round
+    useParentStrata = true,
+  }, button)
+  if ok then
+    UI.flightHelp = { parent = button, text = text }
+  end
+end
+
+--- Marks a flight map's point (its button or pin), or nothing (nil). name:
+--- the flight point's name, for the notice under it.
+function UI.markFlight(button, L, name)
   local m = flightMarkFrame()
   restoreButton()
   UI.flightMarkOn = button
   if not button then
+    hideFlightHelp()
     play(m, false)
     m.top:Hide()
     m:Hide()
@@ -1412,11 +1455,15 @@ function UI.markFlight(button, L)
   m:Show()
   m.top:Show()
   play(m, true) -- together: one beat, not two rhythms
+  if name then
+    showFlightHelp(button, (L and L["Fly to %s"] or "Fly to %s"):format(name))
+  end
 end
 
 --- The flight map closed: no mark.
 function UI.clearFlightMark()
   UI.flightMarkOn = nil
+  hideFlightHelp()
   restoreButton()
   local m = UI.flightMark
   if m then

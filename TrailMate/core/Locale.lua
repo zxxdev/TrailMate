@@ -416,6 +416,7 @@ local esES = {
     "Guía hecha con los árboles clásicos, sin comprobar en Forever: %d de %d nombres están en el tuyo.",
   -- The group finder's dungeon.
   ["Close"] = "Cerrar",
+  ["Fly to %s"] = "Vuela a %s",
   ["Group: %s"] = "Grupo: %s",
   ["Group finder"] = "Buscador de grupo",
   ["1 quest on the way: click it to get it first"] = "1 misión de camino: pulsa para ir antes",

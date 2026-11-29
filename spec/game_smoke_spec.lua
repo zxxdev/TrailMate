@@ -884,10 +884,26 @@ describe("addon smoke test", function()
     rawset(_G, "TaxiButton2", gromgol)
     rawset(_G, "NumTaxiNodes", function() return 2 end)
     rawset(_G, "TaxiNodeName", function(i) return i == 1 and "Hammerfall" or "Grom'gol" end)
+    -- The game's tutorial notice, as Forever has it (HelpTip).
+    local tips = {}
+    rawset(_G, "HelpTip", {
+      ButtonStyle = { None = 0 }, Point = { BottomEdgeCenter = 7 }, Alignment = { Center = 1 },
+      Show = function(_, parent, info, region)
+        tips[#tips + 1] = { parent = parent, info = info, region = region }
+      end,
+      HideAllSystem = function(_, system)
+        for i = #tips, 1, -1 do
+          if tips[i].info.system == system then
+            table.remove(tips, i)
+          end
+        end
+      end,
+    })
     finally(function()
       rawset(_G, "TaxiButton2", nil)
       rawset(_G, "NumTaxiNodes", nil)
       rawset(_G, "TaxiNodeName", nil)
+      rawset(_G, "HelpTip", nil)
     end)
     fire("TAXIMAP_OPENED")
     local mark = named.TrailMateFlightMark
@@ -895,9 +911,17 @@ describe("addon smoke test", function()
     -- Seen on the parchment: a ring and the purple pin over the point, and said.
     assert.is_true(mark.top.visible)
     assert.matches("Mapa de vuelos: vuela a Grom'gol", output())
+    -- And the game's own notice under the point, as for a quest objective
+    -- (the user's video): where to fly, its arrow up at the point.
+    assert.equals(1, #tips)
+    assert.equals("Vuela a Grom'gol", tips[1].info.text)
+    assert.equals(gromgol, tips[1].region)
+    assert.equals(7, tips[1].info.targetPoint)
+    assert.equals(0, tips[1].info.buttonStyle)
     fire("TAXIMAP_CLOSED")
     assert.is_false(mark.visible)
     assert.is_false(mark.top.visible)
+    assert.equals(0, #tips) -- gone with the map
     -- Without that flight (Grom'gol grey on the flight map: not learned, or
     -- not connected), never to the flight master: straight to the step.
     _G.C_TaxiMap.GetAllTaxiNodes = function()
