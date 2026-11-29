@@ -302,19 +302,3 @@ function Dungeons.groupTarget(view, chosen)
   local e = view.entrance
   return { mapID = e.m, x = e.x, y = e.y }, nil
 end
-
---- The quests by the map their giver stands on, in the order of the list:
---- { { mapID, count } } ("2 in Thunder Bluff, 1 in Orgrimmar").
-function Dungeons.byPlace(quests)
-  local out, at = {}, {}
-  for _, q in ipairs(quests or {}) do
-    if q.m then
-      if not at[q.m] then
-        out[#out + 1] = { mapID = q.m, count = 0 }
-        at[q.m] = out[#out]
-      end
-      at[q.m].count = at[q.m].count + 1
-    end
-  end
-  return out
-end

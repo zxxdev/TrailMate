@@ -20,6 +20,8 @@ local function fakeObject(name)
         return function() return fakeObject() end
       elseif key == "SetRotation" then
         return function(self, r) rawset(self, "rotation", r) end
+      elseif key == "SetTexture" then
+        return function(self, t) rawset(self, "texture", t) end
       elseif key == "SetTexCoord" then
         return function(self, ...) rawset(self, "texCoord", { ... }) end
       elseif key == "SetVertexColor" then
@@ -243,10 +245,12 @@ describe("addon smoke test", function()
     assert.matches("Después: Lugar desconocido %(1%)", output())
     -- Clicking a next step does it first; the other one stays in the plan.
     local row = window.rows[1]
-    assert.equals("- Entregar: Lobos", row.label.shown_text)
+    assert.equals("Entregar: Lobos", row.label.shown_text)
+    -- With the icon of its kind, so it reads as a step to click.
+    assert.equals("Interface\\GossipFrame\\ActiveQuestIcon", row.icon.texture)
     row.scripts.OnClick(row)
     assert.equals("Entregar: Lobos", window.step.shown_text)
-    assert.equals("- Hacer: Lobos", window.rows[1].label.shown_text)
+    assert.equals("Hacer: Lobos", window.rows[1].label.shown_text)
     window.rows[1].scripts.OnClick(window.rows[1])
     assert.equals("Hacer: Lobos", window.step.shown_text)
     _G.SlashCmdList.TRAILMATE("salta")
@@ -1114,9 +1118,9 @@ describe("addon smoke test", function()
     local window = named.TrailMateFrame
     assert.equals("Coger: Hunt for Yenniku", window.step.shown_text)
     assert.equals("Grom'gol Base Camp", window.why.shown_text)
-    assert.equals("- Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
+    assert.equals("Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
     -- A name the game has not loaded yet still gives a step.
-    assert.equals("- Coger: Misión 638", window.rows[2].label.shown_text)
+    assert.equals("Coger: Misión 638", window.rows[2].label.shown_text)
   end)
 
   it("follows the Stranglethorn guide from Grom'gol, with the arrow on each quest giver (the user's case)", function()
@@ -1136,7 +1140,7 @@ describe("addon smoke test", function()
     -- "Take the zeppelin" and "get the flight path" are behind: already here.
     assert.equals("Coger: Hunt for Yenniku", window.step.shown_text)
     assert.equals("Te la da Nimboya", window.why.shown_text)
-    assert.equals("- Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
+    assert.equals("Coger: Bloody Bone Necklaces", window.rows[1].label.shown_text)
     -- The guide list, and back to the quest log plan.
     _G.SlashCmdList.TRAILMATE("guia")
     assert.matches("%[%d+%] 33%-34 Stranglethorn Vale  |cffffd100<%- ahora", output())
@@ -1354,24 +1358,28 @@ describe("addon smoke test", function()
       assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
       assert.matches("en pausa$", window.counter.shown_text) -- the guide or the route waits
       assert.equals("Ve a la entrada de Razorfen Downs", named.TrailMateArrow.label.shown_text)
-      assert.matches("Misiones que coger de camino: ", window.why.shown_text)
+      -- One short line (it has to fit): how many, and that a click does it.
+      assert.equals("3 misiones de camino: pulsa una para ir antes", window.why.shown_text)
       assert.is_false(chip.visible) -- on the way: no more offer
       assert.is_true(window.back.visible)
       assert.is_false(window.done.visible)
       -- Its quests to pick up, as rows to click (Horde only), in order.
       local names = {}
       for i, text in ipairs(shownRows(window)) do
-        names[i] = text:match("^%- Coger: (.-) %(")
+        names[i] = text:match("^Coger: (.-) %(")
       end
       assert.same({ "A Host of Evil", "The Coldbringer's Eye", "Bring the End" }, names)
       -- Bring the End clicked: the arrow goes to Andrew Brownell first.
       local row = window.rows[3]
       assert.equals("dungeon pick 3341", row.cmd)
+      assert.equals("Interface\\GossipFrame\\AvailableQuestIcon", row.icon.texture)
+      assert.same({ "Bring the End", "Clic: ir a por ella antes" }, { row.tip.title, row.tip.hint })
+      assert.matches("^Te la da Andrew Brownell %- ", row.tip.line)
       row.scripts.OnClick(row)
       assert.equals("Coger: Bring the End", window.step.shown_text)
       assert.matches("^Te la da Andrew Brownell", window.why.shown_text)
       assert.equals("Coger: Bring the End", named.TrailMateArrow.label.shown_text)
-      assert.equals("- Directo a la entrada", window.rows[1].label.shown_text)
+      assert.equals("Directo a la entrada", window.rows[1].label.shown_text)
       -- Picked up: back to the entrance, and it leaves the list.
       quests[3] = { questID = 3341, title = "Bring the End", isHeader = false }
       fire("QUEST_LOG_UPDATE")

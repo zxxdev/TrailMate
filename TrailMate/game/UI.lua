@@ -24,13 +24,38 @@ end
 
 local NEXT_ROWS = 3
 
--- lines: texts; indices: the plan step of each (nil: not clickable); cmds:
--- a command each runs instead (the way to a group's dungeon).
-local function setNext(f, lines, indices, cmds)
+-- An icon of Interface\Icons (or a file id, as talents give) brings its own
+-- border: cut off, as the game's buttons do. Gossip icons have none.
+local function setIcon(tex, icon)
+  tex:SetTexture(icon)
+  local cut = type(icon) == "number" or (type(icon) == "string" and icon:lower():find("^interface\\icons\\") ~= nil)
+  if cut then
+    tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  else
+    tex:SetTexCoord(0, 1, 0, 1)
+  end
+end
+
+-- lines: texts; indices: the plan step of each (nil: not clickable). opts
+-- (all optional): cmds, a command each row runs instead; icons, a 12 px icon
+-- before each (the kind of step: these rows are steps to click); tips, a
+-- tooltip each ({ title, line, hint }). With icons, every row leaves room
+-- for one, so the texts line up.
+local function setNext(f, lines, indices, opts)
+  opts = opts or {}
   for i, b in ipairs(f.rows) do
     b.label:SetText(lines[i] or "")
     b.index = indices and indices[i] or nil
-    b.cmd = cmds and cmds[i] or false -- false, not nil: a field that is there
+    b.cmd = opts.cmds and opts.cmds[i] or false -- false, not nil: a field that is there
+    b.tip = opts.tips and opts.tips[i] or false
+    local icon = opts.icons and opts.icons[i]
+    if icon then
+      setIcon(b.icon, icon)
+    end
+    b.icon:SetShown(icon and true or false)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", opts.icons and 18 or 2, 0)
+    b.label:SetWidth(opts.icons and (WIDTH - 48) or (WIDTH - 32))
     b:SetShown(lines[i] ~= nil)
   end
 end
@@ -73,6 +98,7 @@ local function chip(f, i)
   b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
   b.label:SetWidth(WIDTH - 130)
   b.label:SetJustifyH("LEFT")
+  b.label:SetMaxLines(1) -- a long text never breaks out of the 28 px bar
   b.go = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.go:SetPoint("RIGHT", -10, 0)
   b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
@@ -566,12 +592,38 @@ function UI.create(saved)
     b.label:SetJustifyH("LEFT")
     b.label:SetMaxLines(1)
     b.label:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+    -- The kind of step, so the row reads as a step to click.
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(12, 12)
+    b.icon:SetPoint("LEFT", 2, 0)
+    b.icon:Hide()
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     b:SetScript("OnClick", function(self)
       if self.cmd then
         run(self.cmd)
       elseif self.index then
         run("pick " .. self.index)
+      end
+    end)
+    -- What the row is about and what a click does, the game's way.
+    b:SetScript("OnEnter", function(self)
+      local tip = self.tip
+      if not (tip and GameTooltip) then
+        return
+      end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(tip.title, 1, 0.82, 0)
+      if tip.line then
+        GameTooltip:AddLine(tip.line, ns.Theme.rgb(ns.Theme.COLORS.muted))
+      end
+      if tip.hint then
+        GameTooltip:AddLine(tip.hint, 0.1, 1, 0.1)
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+      if self.tip and GameTooltip then
+        GameTooltip:Hide()
       end
     end)
     f.rows[i] = b
@@ -685,7 +737,7 @@ function UI.setAlerts(list)
   for i, b in ipairs(UI.frame.chips) do
     local a = list[i]
     if a then
-      b.icon:SetTexture(a.icon)
+      setIcon(b.icon, a.icon)
       b.label:SetText(a.text)
       b.go:SetText(a.action and ("|cffffd100" .. a.action .. " >|r") or "")
       b.cmd = a.cmd
@@ -1114,11 +1166,11 @@ function UI.renderGroup(g, L)
   f.step:SetText(g.text or "")
   f.why:SetText(g.why or "")
   f.why:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
-  local lines, cmds = {}, {}
+  local lines, opts = {}, { cmds = {}, icons = {}, tips = {} }
   for i, r in ipairs(g.rows or {}) do
-    lines[i], cmds[i] = r.text, r.cmd
+    lines[i], opts.cmds[i], opts.icons[i], opts.tips[i] = r.text, r.cmd, r.icon or false, r.tip or false
   end
-  setNext(f, lines, nil, cmds)
+  setNext(f, lines, nil, opts)
   f.arrow:SetText("")
   setButtons(f, L, false)
   f.back:SetText(g.back or L["Back to the guide"])
@@ -1174,17 +1226,19 @@ function UI.render(plan, current, statuses, L, arrowMethod)
   f.step:SetText(step.text)
   f.why:SetText(step.why or "")
   -- The other pending steps, in plan order (a chosen step may lead).
-  local upcoming, indices = {}, {}
+  -- Each with the icon of its kind, as the current step: rows to click.
+  local upcoming, indices, icons = {}, {}, {}
   for i = 1, #plan.steps do
     if i ~= current and statuses[i] == "pending" then
-      upcoming[#upcoming + 1] = "- " .. plan.steps[i].text
+      upcoming[#upcoming + 1] = plan.steps[i].text
       indices[#indices + 1] = i
+      icons[#icons + 1] = ns.Theme.STEP_ICONS[plan.steps[i].type] or ns.Theme.STEP_ICONS.note
       if #upcoming == NEXT_ROWS then
         break
       end
     end
   end
-  setNext(f, upcoming, indices)
+  setNext(f, upcoming, indices, { icons = icons })
   f.arrow:SetText(L["Map mark: %s"]:format(arrowMethod or L["none"]))
   setButtons(f, L, true)
 end

@@ -789,21 +789,23 @@ local GROUP_ROWS = 3
 function groupRows()
   local view, q = detour.view, detour.picking
   local d = view.dungeon
+  -- Short, so it fits its one line: what is there and that a click does it
+  -- (where each quest is goes in its row).
   local why
+  local n = #view.quests
   if q then
     why = L["From %s"]:format(q.npc or "?") .. " - " .. zoneName(placeNames, q.m)
-  elseif #view.quests > 0 then
-    local parts = {}
-    for _, p in ipairs(ns.Dungeons.byPlace(view.quests)) do
-      parts[#parts + 1] = L["%d in %s"]:format(p.count, zoneName(placeNames, p.mapID))
-    end
-    why = L["Quests to pick up on the way: %s"]:format(table.concat(parts, ", "))
+  elseif n == 1 then
+    why = L["1 quest on the way: click it to get it first"]
+  elseif n > 1 then
+    why = L["%d quests on the way: click one to get it first"]:format(n)
   else
-    why = L["Enemies of level %d-%d: go with a group."]:format(d.min, d.max)
+    why = L["No quests to pick up. Enemies of level %d-%d."]:format(d.min, d.max)
   end
+  local icons = ns.Theme.STEP_ICONS
   local rows = {}
   if q then
-    rows[#rows + 1] = { text = "- " .. L["Straight to the entrance"], cmd = "dungeon pick 0" }
+    rows[#rows + 1] = { text = L["Straight to the entrance"], cmd = "dungeon pick 0", icon = icons["goto"] }
   end
   local others = {}
   for _, e in ipairs(view.quests) do
@@ -813,11 +815,15 @@ function groupRows()
   end
   for i, e in ipairs(others) do
     if #rows == GROUP_ROWS - 1 and #others - i > 0 then
-      rows[#rows + 1] = { text = L["+%d more: /tm dungeon quests"]:format(#others - i + 1), cmd = "dungeon quests" }
+      rows[#rows + 1] = { text = L["+%d more: click to list them in chat"]:format(#others - i + 1),
+        cmd = "dungeon quests" }
       break
     end
-    rows[#rows + 1] = { text = "- " .. L["Pick up: "] .. e.name .. " (" .. zoneName(placeNames, e.m) .. ")",
-      cmd = "dungeon pick " .. e.q }
+    local where = zoneName(placeNames, e.m)
+    rows[#rows + 1] = { text = L["Pick up: "] .. e.name .. " (" .. where .. ")", cmd = "dungeon pick " .. e.q,
+      icon = icons.accept,
+      tip = { title = e.name, line = L["From %s"]:format(e.npc or "?") .. " - " .. where,
+        hint = L["Click: go and get it first"] } }
   end
   local guide = ns.Guide.isGuide(plan)
   return {
@@ -1629,7 +1635,9 @@ local ALERT_ICONS = {
   trainer = "Interface\\GossipFrame\\TrainerGossipIcon",
   talents = "Interface\\Icons\\Ability_Marksmanship",
   bags = "Interface\\GossipFrame\\VendorGossipIcon",
-  group = "Interface\\Icons\\INV_Misc_GroupLooking",
+  -- The group finder's icon is from a later expansion: a group buff of
+  -- classic when this client does not have it.
+  group = { "Interface\\Icons\\INV_Misc_GroupLooking", "Interface\\Icons\\Spell_Holy_PrayerOfFortitude" },
 }
 local bagsFree -- free slots when the bags are (almost) full, else nil
 
@@ -1639,8 +1647,9 @@ local function alerts()
   -- First: a group is waiting for the player at a dungeon.
   local offer = groupOffer()
   if offer then
-    list[#list + 1] = { kind = "group", icon = ALERT_ICONS.group, cmd = "dungeon go", action = L["Go"],
-      text = L["Group: %s"]:format(offer.name) }
+    local icon = ALERT_ICONS.group
+    list[#list + 1] = { kind = "group", icon = Api.iconExists(icon[1]) and icon[1] or icon[2], cmd = "dungeon go",
+      action = L["Take me"], text = L["Group: %s"]:format(offer.name) }
   end
   local level = Api.level()
   if trainerDue(level) then

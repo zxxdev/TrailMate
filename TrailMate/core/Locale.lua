@@ -415,14 +415,15 @@ local esES = {
   ["A guide from the classic trees, not checked in Forever: %d of %d names found in yours."] =
     "Guía hecha con los árboles clásicos, sin comprobar en Forever: %d de %d nombres están en el tuyo.",
   -- The group finder's dungeon.
-  ["Go"] = "Ir",
   ["Close"] = "Cerrar",
   ["Group: %s"] = "Grupo: %s",
   ["Group finder"] = "Buscador de grupo",
-  ["%d in %s"] = "%d en %s",
-  ["Quests to pick up on the way: %s"] = "Misiones que coger de camino: %s",
+  ["1 quest on the way: click it to get it first"] = "1 misión de camino: pulsa para ir antes",
+  ["%d quests on the way: click one to get it first"] = "%d misiones de camino: pulsa una para ir antes",
+  ["No quests to pick up. Enemies of level %d-%d."] = "Sin misiones que coger. Enemigos de nivel %d-%d.",
   ["Straight to the entrance"] = "Directo a la entrada",
-  ["+%d more: /tm dungeon quests"] = "%d más: /tm mazmorra misiones",
+  ["+%d more: click to list them in chat"] = "+%d más: pulsa para verlas en el chat",
+  ["Click: go and get it first"] = "Clic: ir a por ella antes",
   ["Way to %s: the arrow goes to the entrance. %d quests to pick up on the way: click one in the window."] =
     "Camino a %s: la flecha va a la entrada. %d misiones que coger de camino: pulsa una en la ventana.",
   ["Way to %s: the arrow goes to the entrance."] = "Camino a %s: la flecha va a la entrada.",

@@ -775,6 +775,16 @@ function Api.inGroup()
   return safe(IsInGroup) == true
 end
 
+--- False when the client says it has no such texture file; true when it
+--- has it, or cannot say (the texture is tried then).
+function Api.iconExists(path)
+  local fn = rawget(_G, "GetFileIDFromPath")
+  if type(fn) ~= "function" then
+    return true
+  end
+  return safe(fn, path) ~= nil
+end
+
 -- The activity ids of an entry or a search result: newer clients give a list
 -- (activityIDs), older ones a single activityID.
 local function activityIDs(info)

@@ -229,8 +229,11 @@ describe("Dungeons", function()
       assert.same({ "A Host of Evil", "The Coldbringer's Eye", "Bring the End" }, names(view.quests))
       assert.equals(0, view.inLog)
       -- Where each is: The Barrens (by the entrance), Mulgore, Undercity.
-      assert.same({ { mapID = 1413, count = 1 }, { mapID = 1412, count = 1 }, { mapID = 1458, count = 1 } },
-        Dungeons.byPlace(view.quests))
+      local maps = {}
+      for _, q in ipairs(view.quests) do
+        maps[#maps + 1] = q.m
+      end
+      assert.same({ 1413, 1412, 1458 }, maps)
       -- No quest chosen: the entrance.
       local target, q = Dungeons.groupTarget(view, nil)
       assert.same({ mapID = 1413, x = 0.49, y = 0.939 }, target)
