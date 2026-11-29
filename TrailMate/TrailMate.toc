@@ -45,6 +45,7 @@ data\Hubs.lua
 data\Guides.lua
 data\GuideQuests.lua
 data\Dungeons.lua
+data\GroupFinder.lua
 data\ClassQuests.lua
 data\QuestInfo.lua
 game\Api.lua

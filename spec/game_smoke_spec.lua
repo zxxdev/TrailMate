@@ -1337,8 +1337,11 @@ describe("addon smoke test", function()
       local listed = true
       rawset(_G, "C_LFGList", {
         HasActiveEntryInfo = function() return listed end,
-        GetActiveEntryInfo = function() return { activityIDs = { 42 }, name = "my group" } end,
-        GetActivityInfoTable = function(id) return id == 42 and { fullName = "Razorfen Downs" } or nil end,
+        -- Razorfen Downs as the game gives it (/tm lfg): found by its id.
+        GetActiveEntryInfo = function() return { activityIDs = { 806 }, name = "my group" } end,
+        GetActivityInfoTable = function(id)
+          return id == 806 and { fullName = "Razorfen Downs", categoryID = 2, mapID = 129 } or nil
+        end,
         GetApplications = function() return {} end,
       })
       local bestMap, instanceInfo = _G.C_Map.GetBestMapForUnit, rawget(_G, "GetInstanceInfo")

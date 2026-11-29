@@ -882,8 +882,11 @@ local function watchGroup()
   end
   local found
   for _, a in ipairs(Api.lfgActivities()) do
+    -- By the id table; by the name only for a dungeon activity (category 2)
+    -- the table does not know (the client may add some).
     local info = Api.lfgActivityInfo(a.activityID)
-    local d = ns.Dungeons.forActivity(ns.DUNGEONS, a.activityID, info and info.name, ns.GROUP_FINDER)
+    local name = info and (info.categoryID == nil or info.categoryID == 2) and info.name or nil
+    local d = ns.Dungeons.forActivity(ns.DUNGEONS, a.activityID, name, ns.GROUP_FINDER)
     if d and ns.Dungeons.open(d, who()) then
       found = d
       break

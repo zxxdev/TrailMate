@@ -169,6 +169,40 @@ describe("Dungeons", function()
   end)
 
   describe("group finder", function()
+    -- The dungeon activities as the game client of Forever names them
+    -- (/tm lfg, 1.60.1).
+    local GAME_NAMES = {
+      [798] = "Ragefire Chasm", [799] = "Deadmines", [796] = "Wailing Caverns", [800] = "Shadowfang Keep",
+      [801] = "Blackfathom Deeps", [803] = "Gnomeregan", [804] = "Razorfen Kraul",
+      [805] = "Scarlet Monastery - Graveyard", [829] = "Scarlet Monastery - Library",
+      [827] = "Scarlet Monastery - Armory", [828] = "Scarlet Monastery - Cathedral", [806] = "Razorfen Downs",
+      [807] = "Uldaman", [808] = "Zul'Farrak", [809] = "Maraudon", [810] = "Sunken Temple",
+      [811] = "Blackrock Depths", [812] = "Lower Blackrock Spire", [837] = "Upper Blackrock Spire",
+      [813] = "Dire Maul (East)", [814] = "Dire Maul (West)", [815] = "Dire Maul (North)", [797] = "Scholomance",
+      [816] = "Stratholme (Main Gate)", [1603] = "Stratholme (Service Gate)",
+    }
+
+    it("knows every activity of the game's group finder for the dungeons it has", function()
+      assert(loadfile("TrailMate/data/GroupFinder.lua"))("TrailMate", ns)
+      local byID, has = ns.GROUP_FINDER, {}
+      for activity, id in pairs(byID) do
+        local d = Dungeons.forActivity(data, activity, nil, byID)
+        assert.is_not_nil(d, activity)
+        assert.equals(id, d.id)
+        has[d.name] = true
+        -- The table and the English name agree (Sunken Temple is the
+        -- only one the name alone cannot tell).
+        if activity ~= 810 then
+          assert.equals(d, Dungeons.forActivity(data, activity, GAME_NAMES[activity]), GAME_NAMES[activity])
+        end
+      end
+      assert.equals(byName("The Temple of Atal'Hakkar"), Dungeons.forActivity(data, 810, "Sunken Temple", byID))
+      -- Every dungeon but The Stockade (no activity in the game) is there.
+      for _, d in ipairs(data) do
+        assert.equals(d.name ~= "The Stockade", has[d.name] == true, d.name)
+      end
+    end)
+
     it("finds the dungeon of an activity by its id, else by its English name", function()
       local rfd = byName("Razorfen Downs")
       assert.equals(rfd, Dungeons.forActivity(data, 999, nil, { [999] = 722 }))
