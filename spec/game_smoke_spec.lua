@@ -928,6 +928,8 @@ describe("addon smoke test", function()
     local chevrons = named.TrailMateFlightChevrons
     assert.is_true(chevrons.visible)
     assert.equals("Interface\\AddOns\\TrailMate\\media\\Chevron", chevrons.tex[1].texture)
+    -- Each with its glow behind, lit with it (the user asked for livelier ones).
+    assert.equals("Interface\\AddOns\\TrailMate\\media\\ChevronGlow", chevrons.glows[2].texture)
     -- The notice says it: the chat does not repeat it.
     assert.is_nil(output():find("Mapa de vuelos: vuela a", 1, true))
     fire("TAXIMAP_CLOSED")

@@ -50,19 +50,40 @@ function M.chevron(px, py)
   return mix(GOLD[1], DARK[1], edge), mix(GOLD[2], DARK[2], edge), mix(GOLD[3], DARK[3], edge), alpha
 end
 
+-- The glow behind a lit chevron: a soft gold halo the same shape, in a
+-- picture twice as wide (the same pixel size, the chevron in its middle),
+-- so it spreads past the chevron's ends. It makes the chevron stand out on
+-- the parchment, gold on gold (the user asked for livelier ones).
+M.GLOW_SIZE = 64
+M.GLOW_SHIFT = (M.GLOW_SIZE - M.SIZE) / 2
+M.GLOW_PEAK, M.GLOW_SPREAD = 0.85, 6
+
+--- The glow at pixel (px, py) of its picture: gold, with a soft alpha.
+function M.glow(px, py)
+  local x, y = px + 0.5 - M.GLOW_SHIFT, py + 0.5 - M.GLOW_SHIFT
+  local d = math.min(toSegment(x, y, M.LEFT, M.TIP), toSegment(x, y, M.TIP, M.RIGHT))
+  local spread = math.max(0, d - M.HALF) / M.GLOW_SPREAD
+  -- Tapered to nothing before the picture's edge: no square, no hard rim.
+  local cx, cy = px + 0.5, py + 0.5
+  local rim = math.min(cx, cy, M.GLOW_SIZE - cx, M.GLOW_SIZE - cy)
+  return GOLD[1], GOLD[2], GOLD[3], M.GLOW_PEAK * math.exp(-spread * spread) * clamp((rim - 1) / 6)
+end
+
 local function byte(v)
   return string.char(math.floor(clamp(v) * 255 + 0.5))
 end
 
---- The picture as an uncompressed 32-bit TGA file (rows bottom-up).
-function M.tga()
-  local s = M.SIZE
+--- A picture (M.chevron by default, or M.glow with its size) as an
+--- uncompressed 32-bit TGA file (rows bottom-up).
+function M.tga(pixel, size)
+  pixel, size = pixel or M.chevron, size or M.SIZE
+  local s = size
   local out = { string.char(0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, s % 256, math.floor(s / 256), s % 256,
     math.floor(s / 256), 32, 8) }
   for py = s - 1, 0, -1 do
     local row = {}
     for px = 0, s - 1 do
-      local r, g, b, a = M.chevron(px, py)
+      local r, g, b, a = pixel(px, py)
       row[#row + 1] = byte(b) .. byte(g) .. byte(r) .. byte(a)
     end
     out[#out + 1] = table.concat(row)
@@ -71,11 +92,14 @@ function M.tga()
 end
 
 if arg and arg[0] and arg[0]:match("make_chevron%.lua$") then
-  local path = (arg[1] or "TrailMate/media") .. "/Chevron.tga"
-  local file = assert(io.open(path, "wb"))
-  file:write(M.tga())
-  file:close()
-  print(path)
+  local dir = arg[1] or "TrailMate/media"
+  for name, pic in pairs({ Chevron = { M.chevron, M.SIZE }, ChevronGlow = { M.glow, M.GLOW_SIZE } }) do
+    local path = dir .. "/" .. name .. ".tga"
+    local file = assert(io.open(path, "wb"))
+    file:write(M.tga(pic[1], pic[2]))
+    file:close()
+    print(path)
+  end
 end
 
 return M

@@ -1418,8 +1418,12 @@ end
 -- their light changes: the game moves things in whole-pixel steps, which
 -- stutter (seen with the flight mark).
 local CHEVRON = "Interface\\AddOns\\TrailMate\\media\\Chevron"
+local CHEVRON_GLOW = "Interface\\AddOns\\TrailMate\\media\\ChevronGlow"
 local CHEV_SIZE, CHEV_GAP, CHEV_TOP = 22, 14, 30 -- the upper one's centre: 30 px under the point's
-local CHEV_DIM = 0.35 -- their light while waiting for their turn
+-- Their light while waiting for their turn: still clearly there on the
+-- parchment (the user asked for livelier ones; 0.35 nearly vanished on
+-- Kalimdor's yellow). The glow behind is off then.
+local CHEV_DIM = 0.6
 -- One loop of 0.95 s, the same for both so they never drift apart: when
 -- each lights up (0.25 s) and dims (0.35 s), in seconds from the start.
 local CHEV_STEPS = {
@@ -1427,6 +1431,35 @@ local CHEV_STEPS = {
   { on = 0.15, off = 0.60, tail = 0 }, -- the upper one
 }
 local CHEV_ON, CHEV_OFF = 0.25, 0.35
+
+-- The loop of one picture: from dim to lit and back, at its step's times.
+local function chevronLoop(tex, step, dim)
+  local group = tex.CreateAnimationGroup and tex:CreateAnimationGroup()
+  if not group then
+    return nil
+  end
+  local on = group:CreateAnimation("Alpha")
+  on:SetFromAlpha(dim)
+  on:SetToAlpha(1)
+  on:SetDuration(CHEV_ON)
+  local off = group:CreateAnimation("Alpha")
+  off:SetFromAlpha(1)
+  off:SetToAlpha(dim)
+  off:SetDuration(CHEV_OFF)
+  if on.SetStartDelay then
+    on:SetStartDelay(step.on)
+    off:SetStartDelay(step.off)
+  end
+  if off.SetEndDelay then
+    off:SetEndDelay(step.tail)
+  end
+  if on.SetSmoothing then
+    on:SetSmoothing("OUT")
+    off:SetSmoothing("IN")
+  end
+  group:SetLooping("REPEAT")
+  return group
+end
 
 local function chevronFrame()
   if UI.chevrons then
@@ -1437,38 +1470,24 @@ local function chevronFrame()
   if c.EnableMouse then
     c:EnableMouse(false) -- the points under it keep their clicks
   end
-  c.anims, c.tex = {}, {}
+  c.anims, c.tex, c.glows = {}, {}, {}
   for i = 1, 2 do
+    local y = -CHEV_SIZE / 2 - (2 - i) * CHEV_GAP -- 1: the lower one
+    -- Behind it, its glow: the same shape, twice as wide, lit with it.
+    local g = c:CreateTexture(nil, "ARTWORK")
+    g:SetSize(CHEV_SIZE * 2, CHEV_SIZE * 2)
+    g:SetPoint("CENTER", c, "TOP", 0, y)
+    g:SetTexture(CHEVRON_GLOW)
+    g:SetAlpha(0)
+    c.glows[i] = g
     local t = c:CreateTexture(nil, "OVERLAY")
     t:SetSize(CHEV_SIZE, CHEV_SIZE)
-    t:SetPoint("CENTER", c, "TOP", 0, -CHEV_SIZE / 2 - (2 - i) * CHEV_GAP) -- 1: the lower one
+    t:SetPoint("CENTER", c, "TOP", 0, y)
     t:SetTexture(CHEVRON)
     t:SetAlpha(CHEV_DIM) -- dim while it waits, never a flash
     c.tex[i] = t
-    local group = t.CreateAnimationGroup and t:CreateAnimationGroup()
-    if group then
-      local step = CHEV_STEPS[i]
-      local on = group:CreateAnimation("Alpha")
-      on:SetFromAlpha(CHEV_DIM)
-      on:SetToAlpha(1)
-      on:SetDuration(CHEV_ON)
-      local off = group:CreateAnimation("Alpha")
-      off:SetFromAlpha(1)
-      off:SetToAlpha(CHEV_DIM)
-      off:SetDuration(CHEV_OFF)
-      if on.SetStartDelay then
-        on:SetStartDelay(step.on)
-        off:SetStartDelay(step.off)
-      end
-      if off.SetEndDelay then
-        off:SetEndDelay(step.tail)
-      end
-      if on.SetSmoothing then
-        on:SetSmoothing("OUT")
-        off:SetSmoothing("IN")
-      end
-      group:SetLooping("REPEAT")
-      c.anims[#c.anims + 1] = group
+    for _, loop in ipairs({ chevronLoop(t, CHEV_STEPS[i], CHEV_DIM), chevronLoop(g, CHEV_STEPS[i], 0) }) do
+      c.anims[#c.anims + 1] = loop
     end
   end
   c:Hide()

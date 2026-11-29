@@ -58,6 +58,25 @@ describe("flight mark pictures", function()
     assert.equals(chev.tga(), data)
   end)
 
+  it("glows behind a chevron in its shape, fading to nothing before the edge (no square)", function()
+    local chev = dofile("tools/make_chevron.lua")
+    local s = chev.GLOW_SHIFT
+    -- Strongest on the chevron itself (its tip, in the bigger picture).
+    local _, _, _, at = chev.glow(chev.TIP[1] + s, chev.TIP[2] + s)
+    assert.is_true(math.abs(at - chev.GLOW_PEAK) < 0.01)
+    -- Softer a little way off, nothing far off nor at the picture's edge.
+    local _, _, _, near = chev.glow(chev.TIP[1] + s, chev.TIP[2] + s - 7)
+    assert.is_true(near > 0.1 and near < 0.6)
+    for _, p in ipairs({ { 0, 0 }, { 63, 63 }, { 0, 40 }, { 32, 63 } }) do
+      local _, _, _, a = chev.glow(p[1], p[2])
+      assert.is_true(a < 0.01, p[1] .. "," .. p[2])
+    end
+    local file = assert(io.open("TrailMate/media/ChevronGlow.tga", "rb"))
+    local data = file:read("*a")
+    file:close()
+    assert.equals(chev.tga(chev.glow, chev.GLOW_SIZE), data)
+  end)
+
   it("matches the files the addon loads", function()
     for name, pixel in pairs({ Ring = art.ring, Glow = art.glow }) do
       local file = assert(io.open("TrailMate/media/" .. name .. ".tga", "rb"))
