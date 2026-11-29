@@ -1435,6 +1435,12 @@ describe("addon smoke test", function()
       local chip = window.chips[1]
       assert.equals("Grupo: Razorfen Downs", chip.label.shown_text)
       assert.equals("dungeon go", chip.cmd)
+      -- /tm lfg says what TrailMate makes of it, and keeps it for a report.
+      _G.SlashCmdList.TRAILMATE("lfg")
+      local kept = table.concat(_G.TrailMateDB.lfg[1], "\n")
+      assert.matches("activity 806 %(listed, category 2%) %-> Razorfen Downs", kept)
+      assert.matches("watch 722 entered nil offer Razorfen Downs way nil", kept)
+      assert.is_nil(kept:find("my group", 1, true)) -- the listing's own name is the player's: never kept
       -- The guide is untouched until the player clicks the bar.
       assert.equals(before, window.step.shown_text)
       chip.scripts.OnClick(chip)
