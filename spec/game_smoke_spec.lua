@@ -1203,6 +1203,19 @@ describe("addon smoke test", function()
     -- A quest step in Stranglethorn Vale, not Desolace nor the zeppelin.
     assert.equals(1434, stepMap())
     assert.is_nil(window.step.shown_text:find("zeppelin", 1, true))
+    -- The next steps under it are there too, not Desolace's (the user's
+    -- second look: the rows still showed Bone Collector).
+    for _, r in ipairs(window.rows) do
+      if r.visible then
+        local map
+        for i, s in ipairs(_G.TrailMateCharDB.plan.steps) do
+          if i == r.index then
+            map = s.mapID
+          end
+        end
+        assert.equals(1434, map, r.label.shown_text)
+      end
+    end
     -- Back to automatic: the guide's own order again.
     _G.SlashCmdList.TRAILMATE("zona auto")
     assert.is_nil(_G.TrailMateCharDB.progress.focus)
@@ -1449,6 +1462,13 @@ describe("addon smoke test", function()
       tick()
       assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
       assert.equals(2, #shownRows(window))
+      -- Back to the guide: the bar offers the way again at once (the
+      -- user's case: it was gone), and takes it again.
+      window.back.scripts.OnClick(window.back)
+      assert.is_true(chip.visible)
+      assert.equals("dungeon go", chip.cmd)
+      chip.scripts.OnClick(chip)
+      assert.equals("Razorfen Downs", window.title.shown_text)
       -- A /reload on the way: the way goes on.
       fire("PLAYER_ENTERING_WORLD", false, true)
       tick()

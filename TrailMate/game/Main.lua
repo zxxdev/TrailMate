@@ -275,7 +275,7 @@ local function render()
     local step = plan and current and plan.steps[current]
     ns.UI.renderMarked(detour, step and step.text, ns.Guide.isGuide(plan), L)
   else
-    ns.UI.render(plan, current, statuses, L, markMethod)
+    ns.UI.render(plan, current, statuses, L, markMethod, progress and progress.focus)
   end
 end
 
@@ -1218,8 +1218,11 @@ local function backToPlan()
   if detour.zone then
     cdb.trip = nil -- the player leaves the trip
   end
-  if detour.group then
-    cdb.groupTrip = nil -- the player leaves the way to the dungeon
+  -- The player leaves the way to the dungeon: the bar offers it again
+  -- (the user's case: once back to the guide, it was gone).
+  local leftGroup = detour.group ~= nil
+  if leftGroup then
+    cdb.groupTrip = nil
   end
   detour = nil
   arrowStep = false
@@ -1240,6 +1243,9 @@ local function backToPlan()
     end
   end
   refresh()
+  if leftGroup then
+    updateAlerts()
+  end
 end
 
 -- The player marked a quest (the game follows it now): the arrow goes there

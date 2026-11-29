@@ -1177,8 +1177,9 @@ function UI.renderGroup(g, L)
   f.back:Show()
 end
 
---- Draws the plan state. Any argument may be nil.
-function UI.render(plan, current, statuses, L, arrowMethod)
+--- Draws the plan state. Any argument may be nil. focus: the zone the
+--- player chose (a map), whose steps come first in the rows.
+function UI.render(plan, current, statuses, L, arrowMethod, focus)
   local f = UI.frame
   if not f then
     return
@@ -1225,16 +1226,24 @@ function UI.render(plan, current, statuses, L, arrowMethod)
   setStepLook(f, step.type)
   f.step:SetText(step.text)
   f.why:SetText(step.why or "")
-  -- The other pending steps, in plan order (a chosen step may lead).
+  -- The other pending steps, in plan order (a chosen step may lead); with a
+  -- zone chosen (focus, a map), its steps first, as the plan does them (the
+  -- user's case: in Stranglethorn Vale, the rows still showed Desolace).
   -- Each with the icon of its kind, as the current step: rows to click.
   local upcoming, indices, icons = {}, {}, {}
-  for i = 1, #plan.steps do
-    if i ~= current and statuses[i] == "pending" then
-      upcoming[#upcoming + 1] = plan.steps[i].text
-      indices[#indices + 1] = i
-      icons[#icons + 1] = ns.Theme.STEP_ICONS[plan.steps[i].type] or ns.Theme.STEP_ICONS.note
-      if #upcoming == NEXT_ROWS then
-        break
+  local function add(i)
+    upcoming[#upcoming + 1] = plan.steps[i].text
+    indices[#indices + 1] = i
+    icons[#icons + 1] = ns.Theme.STEP_ICONS[plan.steps[i].type] or ns.Theme.STEP_ICONS.note
+  end
+  local taken = {}
+  for pass = 1, 2 do
+    for i = 1, #plan.steps do
+      local s = plan.steps[i]
+      local fits = pass == 2 or (focus and s.mapID == focus and not s.soft)
+      if #upcoming < NEXT_ROWS and fits and not taken[i] and i ~= current and statuses[i] == "pending" then
+        taken[i] = true
+        add(i)
       end
     end
   end
