@@ -24,11 +24,13 @@ end
 
 local NEXT_ROWS = 3
 
--- lines: texts; indices: the plan step of each (nil: not clickable).
-local function setNext(f, lines, indices)
+-- lines: texts; indices: the plan step of each (nil: not clickable); cmds:
+-- a command each runs instead (the way to a group's dungeon).
+local function setNext(f, lines, indices, cmds)
   for i, b in ipairs(f.rows) do
     b.label:SetText(lines[i] or "")
     b.index = indices and indices[i] or nil
+    b.cmd = cmds and cmds[i] or nil
     b:SetShown(lines[i] ~= nil)
   end
 end
@@ -566,7 +568,9 @@ function UI.create(saved)
     b.label:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     b:SetScript("OnClick", function(self)
-      if self.index then
+      if self.cmd then
+        run(self.cmd)
+      elseif self.index then
         run("pick " .. self.index)
       end
     end)
@@ -1083,6 +1087,41 @@ function UI.renderMarked(marked, waiting, guide, L)
   f.arrow:SetText("")
   setButtons(f, L, false)
   f.back:SetText(guide and L["Back to the guide"] or L["Back to the route"])
+  f.back:Show()
+end
+
+--- On the way to a group's dungeon: { title, counter, kind, text, why, rows
+--- = { { text, cmd } }, back, about }. The quests to pick up on the way are
+--- rows to click; the guide's Done / Skip give way to the way back.
+function UI.renderGroup(g, L)
+  local f = UI.frame
+  if not f then
+    return
+  end
+  endDungeon(f)
+  -- Its magnifier: who gives the quest chosen (nothing for the entrance).
+  f.current, f.L = g.about, L
+  setLens(f)
+  if g.about and (UI.previewPinned() or (UI.preview and UI.preview:IsShown())) then
+    showPreview(f)
+  elseif not g.about then
+    noPreview(f)
+  end
+  f.title:SetText(g.title or "")
+  f.counter:SetText(g.counter or "")
+  f.counter:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+  setStepLook(f, g.kind or "goto")
+  f.step:SetText(g.text or "")
+  f.why:SetText(g.why or "")
+  f.why:SetTextColor(ns.Theme.rgb(ns.Theme.COLORS.muted))
+  local lines, cmds = {}, {}
+  for i, r in ipairs(g.rows or {}) do
+    lines[i], cmds[i] = r.text, r.cmd
+  end
+  setNext(f, lines, nil, cmds)
+  f.arrow:SetText("")
+  setButtons(f, L, false)
+  f.back:SetText(g.back or L["Back to the guide"])
   f.back:Show()
 end
 

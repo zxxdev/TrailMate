@@ -1303,6 +1303,131 @@ describe("addon smoke test", function()
     assert.equals("dungeon-721", _G.TrailMateCharDB.plan.id)
   end)
 
+  -- The rows of the step window that are shown, as texts.
+  local function shownRows(window)
+    local out = {}
+    for _, r in ipairs(window.rows) do
+      if r.visible then
+        out[#out + 1] = r.label.shown_text
+      end
+    end
+    return out
+  end
+
+  it("offers the way to the group finder's dungeon, with its quests to click, and the guide waits (the user's case)",
+    function()
+      rawset(_G, "UnitLevel", function() return 37 end)
+      rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+      local listed = true
+      rawset(_G, "C_LFGList", {
+        HasActiveEntryInfo = function() return listed end,
+        GetActiveEntryInfo = function() return { activityIDs = { 42 }, name = "my group" } end,
+        GetActivityInfoTable = function(id) return id == 42 and { fullName = "Razorfen Downs" } or nil end,
+        GetApplications = function() return {} end,
+      })
+      local bestMap = _G.C_Map.GetBestMapForUnit
+      finally(function()
+        rawset(_G, "UnitLevel", function() return 8 end)
+        rawset(_G, "C_LFGList", nil)
+        rawset(_G, "IsInInstance", nil)
+        _G.C_Map.GetBestMapForUnit = bestMap
+        for i = #quests, 3, -1 do
+          table.remove(quests, i)
+        end
+      end)
+      _G.SlashCmdList.TRAILMATE("diario")
+      local window = named.TrailMateFrame
+      assert.equals("Hacer: Lobos", window.step.shown_text)
+      -- Listed for Razorfen Downs: said once, and a bar under the window.
+      fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+      fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+      local _, told = output():gsub("Buscador de grupo: Razorfen Downs", "")
+      assert.equals(1, told)
+      local chip = window.chips[1]
+      assert.equals("Grupo: Razorfen Downs", chip.label.shown_text)
+      assert.equals("dungeon go", chip.cmd)
+      -- The guide is untouched until the player clicks the bar.
+      assert.equals("Hacer: Lobos", window.step.shown_text)
+      chip.scripts.OnClick(chip)
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+      assert.equals("Ruta en pausa", window.counter.shown_text)
+      assert.equals("Ve a la entrada de Razorfen Downs", named.TrailMateArrow.label.shown_text)
+      assert.matches("Misiones que coger de camino: ", window.why.shown_text)
+      assert.is_false(chip.visible) -- on the way: no more offer
+      assert.is_true(window.back.visible)
+      assert.is_false(window.done.visible)
+      -- Its quests to pick up, as rows to click (Horde only), in order.
+      local names = {}
+      for i, text in ipairs(shownRows(window)) do
+        names[i] = text:match("^%- Coger: (.-) %(")
+      end
+      assert.same({ "A Host of Evil", "The Coldbringer's Eye", "Bring the End" }, names)
+      -- Bring the End clicked: the arrow goes to Andrew Brownell first.
+      local row = window.rows[3]
+      assert.equals("dungeon pick 3341", row.cmd)
+      row.scripts.OnClick(row)
+      assert.equals("Coger: Bring the End", window.step.shown_text)
+      assert.matches("^Te la da Andrew Brownell", window.why.shown_text)
+      assert.equals("Coger: Bring the End", named.TrailMateArrow.label.shown_text)
+      assert.equals("- Directo a la entrada", window.rows[1].label.shown_text)
+      -- Picked up: back to the entrance, and it leaves the list.
+      quests[3] = { questID = 3341, title = "Bring the End", isHeader = false }
+      fire("QUEST_LOG_UPDATE")
+      tick()
+      assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+      assert.equals(2, #shownRows(window))
+      -- A /reload on the way: the way goes on.
+      fire("PLAYER_ENTERING_WORLD", false, true)
+      tick()
+      assert.equals("Razorfen Downs", window.title.shown_text)
+      -- Inside the dungeon: its own view; the way and the offer are over.
+      rawset(_G, "IsInInstance", function() return true, "party" end)
+      _G.C_Map.GetBestMapForUnit = function() return 300 end
+      fire("PLAYER_ENTERING_WORLD", false, false)
+      tick()
+      assert.is_nil(_G.TrailMateCharDB.groupTrip)
+      assert.is_true(_G.TrailMateCharDB.group.entered)
+      -- Back outside with the same group: no offer again; the route is back.
+      rawset(_G, "IsInInstance", nil)
+      _G.C_Map.GetBestMapForUnit = bestMap
+      fire("PLAYER_ENTERING_WORLD", false, false)
+      tick()
+      assert.is_false(window.chips[1].visible == true and window.chips[1].cmd == "dungeon go")
+      assert.equals("Hacer: Lobos", window.step.shown_text)
+      -- No listing and no group: forgotten.
+      listed = false
+      fire("GROUP_ROSTER_UPDATE")
+      assert.is_nil(_G.TrailMateCharDB.group)
+    end)
+
+  it("goes to a dungeon of the list by hand, and the button goes back to the route", function()
+    rawset(_G, "UnitLevel", function() return 34 end)
+    rawset(_G, "UnitFactionGroup", function() return "Horde" end)
+    finally(function()
+      rawset(_G, "UnitLevel", function() return 8 end)
+    end)
+    _G.SlashCmdList.TRAILMATE("diario")
+    _G.SlashCmdList.TRAILMATE("mazmorras")
+    assert.matches("O /tm mazmorra ir <número>", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra ir 4")
+    local window = named.TrailMateFrame
+    assert.equals("Razorfen Downs", window.title.shown_text)
+    assert.matches("Camino a Razorfen Downs: la flecha va a la entrada%. 2 misiones", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra misiones")
+    assert.matches("%[2%] The Coldbringer's Eye %- Sutara Plainstalker", output())
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 2")
+    assert.equals("Coger: The Coldbringer's Eye", window.step.shown_text)
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 0")
+    assert.equals("Ve a la entrada de Razorfen Downs", window.step.shown_text)
+    window.back.scripts.OnClick(window.back)
+    assert.equals("Hacer: Lobos", window.step.shown_text)
+    assert.is_nil(_G.TrailMateCharDB.groupTrip)
+    -- Not on a way: pick says how to start one.
+    _G.SlashCmdList.TRAILMATE("mazmorra coger 1")
+    assert.matches("Primero el camino a una mazmorra", output())
+  end)
+
   it("tells an orc hunter about the pet quest at level 10, once, and takes them there", function()
     rawset(_G, "UnitLevel", function() return 10 end)
     rawset(_G, "UnitFactionGroup", function() return "Horde" end)
