@@ -1325,11 +1325,12 @@ describe("addon smoke test", function()
         GetActivityInfoTable = function(id) return id == 42 and { fullName = "Razorfen Downs" } or nil end,
         GetApplications = function() return {} end,
       })
-      local bestMap = _G.C_Map.GetBestMapForUnit
+      local bestMap, instanceInfo = _G.C_Map.GetBestMapForUnit, rawget(_G, "GetInstanceInfo")
       finally(function()
         rawset(_G, "UnitLevel", function() return 8 end)
         rawset(_G, "C_LFGList", nil)
         rawset(_G, "IsInInstance", nil)
+        rawset(_G, "GetInstanceInfo", instanceInfo)
         _G.C_Map.GetBestMapForUnit = bestMap
         for i = #quests, 3, -1 do
           table.remove(quests, i)
@@ -1383,6 +1384,7 @@ describe("addon smoke test", function()
       assert.equals("Razorfen Downs", window.title.shown_text)
       -- Inside the dungeon: its own view; the way and the offer are over.
       rawset(_G, "IsInInstance", function() return true, "party" end)
+      rawset(_G, "GetInstanceInfo", function() return "Razorfen Downs" end)
       _G.C_Map.GetBestMapForUnit = function() return 300 end
       fire("PLAYER_ENTERING_WORLD", false, false)
       tick()
